@@ -147,7 +147,7 @@ test.describe('English defaults', () => {
       .fill('NEW DOCUMENT');
     await page.getByRole('combobox', { name: 'Search commands and documents' }).press('Enter');
     await expect(page.getByRole('textbox', { name: 'Document name' })).toHaveValue('Untitled.md');
-    await expect(page.getByText('0 characters', { exact: false })).toBeVisible();
+    await expect(page.getByText('0 words', { exact: false })).toBeVisible();
     await openPanel(page, 'Version history');
     await expect(page.getByRole('region', { name: 'Version history' })).toBeVisible();
     const updatedBodyText = await page.locator('body').innerText();
@@ -193,10 +193,81 @@ test('Desktop Markdown commands and responsive outline navigation', async ({ pag
   await expect(outline.getByRole('button')).toHaveText(['Repeated', 'Repeated', 'Last']);
   await outline.getByRole('button', { name: 'Last', exact: true }).click();
   await expect(input).toBeFocused();
+  await expect(outline.getByRole('button', { name: 'Last', exact: true })).toHaveAttribute(
+    'aria-current',
+    'location',
+  );
   const ids = await page
     .locator('.markdown-body h1, .markdown-body h2')
     .evaluateAll((nodes) => nodes.map((node) => node.id));
   expect(new Set(ids).size).toBe(3);
+});
+
+test('writing aids: rich paste, table keys, word stats, goals, and typewriter mode', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Table navigation uses a hardware Tab key.');
+  await ready(page);
+  const input = page.getByRole('textbox', { name: 'Markdown source', exact: true });
+  await replaceMarkdown(page, 'Markdown source', 'Intro');
+  await input.press('ControlOrMeta+End');
+  await input.evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData(
+      'text/html',
+      '<h2>Shopping</h2><p>Buy <strong>fresh</strong> fruit from <a href="https://example.com">the market</a>.</p><table><tr><th>Item</th><th>Qty</th></tr><tr><td>Apple</td><td>3</td></tr></table>',
+    );
+    data.setData('text/plain', 'Shopping Buy fresh fruit');
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    element.dispatchEvent(event);
+  });
+  const preview = page.locator('.markdown-body');
+  await expect(preview.getByRole('heading', { name: 'Shopping' })).toBeVisible();
+  await expect(preview.locator('strong')).toHaveText('fresh');
+  await expect(preview.getByRole('link', { name: 'the market' })).toHaveAttribute(
+    'href',
+    'https://example.com',
+  );
+  await expect(preview.locator('td')).toHaveText(['Apple', '3']);
+
+  // Tab walks the cells and adds a row at the end; Enter twice leaves the table.
+  await page.locator('.cm-line', { hasText: 'Apple' }).click();
+  await input.press('Home');
+  await input.press('Tab');
+  await input.press('Tab');
+  await input.pressSequentially('Pear');
+  await input.press('Tab');
+  await input.pressSequentially('5');
+  await input.press('Enter');
+  await input.press('Enter');
+  await input.pressSequentially('Done');
+  await expect(preview.locator('td')).toHaveText(['Apple', '3', 'Pear', '5']);
+  await expect(preview.locator('p').last()).toHaveText('Done');
+  await expect(page.locator('.cm-line', { hasText: 'Pear' })).toHaveText('| Pear  | 5   |');
+
+  const status = page.locator('.statusbar');
+  await expect(status).toContainText('15 words');
+  await expect(status).toContainText('1 min read');
+  await input.press('ControlOrMeta+a');
+  await expect(status).toContainText('Selected: 15 words');
+  await input.press('ControlOrMeta+End');
+
+  await page.getByRole('button', { name: 'Set a word goal' }).click();
+  await page.getByLabel('Word goal for this document').fill('10');
+  await page.getByLabel('Word goal for this document').press('Enter');
+  await expect(page.getByRole('button', { name: '15 of 10 words' })).toContainText('100%');
+  await command(page, 'Save current document');
+  await expect(page.getByText('Document saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '15 of 10 words' })).toBeVisible();
+
+  await command(page, 'Turn on typewriter scrolling');
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await expect(
+    page.getByRole('menuitemcheckbox', { name: 'Typewriter scrolling' }),
+  ).toHaveAttribute('aria-checked', 'true');
 });
 
 async function pasteImage(page: Page) {

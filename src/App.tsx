@@ -1,5 +1,5 @@
 import { activateLocale, getSavedLocale, messages, persistLocale } from './i18n';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
   ArchiveRestore,
@@ -19,6 +19,7 @@ import {
   Save,
   Unlink,
   Focus,
+  Keyboard,
   History,
   Languages,
   ListTree,
@@ -42,6 +43,11 @@ import { DocumentSidebar } from './components/DocumentSidebar';
 import { CommandMenu } from './components/CommandMenu';
 import type { Command } from './components/CommandMenu';
 import { Outline } from './components/Outline';
+import { StatusBar } from './components/StatusBar';
+import type { EditorView } from '@codemirror/view';
+import { editTable, tableEdits, writingExtensions } from './lib/editorExtensions';
+import type { CursorInfo } from './lib/editorExtensions';
+import { readGoals, writeGoals } from './lib/writingStats';
 import { HistoryPanel } from './components/HistoryPanel';
 import { ShareDialog } from './components/ShareDialog';
 import { SharedView } from './components/SharedView';
@@ -86,18 +92,19 @@ import type { Heading } from './lib/headings';
 type Mode = 'edit' | 'split' | 'preview';
 const NARROW_QUERY = '(max-width: 800px)';
 
-function readPreferences(): { dark: boolean; ratio: number } {
+function readPreferences(): { dark: boolean; ratio: number; typewriter: boolean } {
   try {
     const value = JSON.parse(localStorage.getItem('markedit:preferences') ?? '{}');
     return {
       dark: value.dark === true,
+      typewriter: value.typewriter === true,
       ratio:
         typeof value.ratio === 'number' && Number.isFinite(value.ratio)
           ? Math.max(MIN_RATIO, Math.min(MAX_RATIO, value.ratio))
           : 50,
     };
   } catch {
-    return { dark: false, ratio: 50 };
+    return { dark: false, ratio: 50, typewriter: false };
   }
 }
 function downloadText(name: string, content: string | Blob, type = 'text/markdown;charset=utf-8') {
@@ -120,6 +127,7 @@ export default function App() {
   const [preferences] = useState(readPreferences);
   const [dark, setDark] = useState(preferences.dark);
   const [ratio, setRatio] = useState(preferences.ratio);
+  const [typewriter, setTypewriter] = useState(preferences.typewriter);
   const narrow = useMediaQuery(NARROW_QUERY);
   const [mode, setMode] = useState<Mode>(() =>
     window.matchMedia(NARROW_QUERY).matches ? 'edit' : 'split',
@@ -164,6 +172,66 @@ export default function App() {
     [preview],
   );
   const headings = outline.content === preview ? outline.headings : [];
+  const headingList = useRef(headings);
+  headingList.current = headings;
+  const [activeHeading, setActiveHeading] = useState<string | null>(null);
+  // After an outline jump, the scrolling it causes should not move the highlight.
+  const headingJump = useRef(0);
+  const editorScroll = useCallback(
+    (line: number) => {
+      onEditorScroll(line);
+      if (Date.now() < headingJump.current) return;
+      let current: string | null = null;
+      for (const heading of headingList.current) {
+        if (heading.line > line + 0.01) break;
+        current = heading.id;
+      }
+      setActiveHeading(current);
+    },
+    [onEditorScroll],
+  );
+  const previewScroll = useCallback(() => {
+    onPreviewScroll();
+    const container = previewContainer.current;
+    if (!container || Date.now() < headingJump.current) return;
+    const top = container.getBoundingClientRect().top + 12;
+    let current: string | null = null;
+    // At the very bottom, later headings may never reach the top; the last one is current.
+    if (
+      container.scrollHeight > container.clientHeight &&
+      container.scrollTop + container.clientHeight >= container.scrollHeight - 2
+    ) {
+      setActiveHeading(headingList.current.at(-1)?.id ?? null);
+      return;
+    }
+    for (const heading of headingList.current) {
+      const element = container.querySelector(`[id="${CSS.escape(heading.id)}"]`);
+      if (!element || element.getBoundingClientRect().top > top) break;
+      current = heading.id;
+    }
+    setActiveHeading(current);
+  }, [onPreviewScroll]);
+  // Editor features that live in the app: tables, rich paste, typewriter scrolling.
+  const editorView = useRef<EditorView | null>(null);
+  const [cursor, setCursor] = useState<CursorInfo>({ selection: null, inTable: false });
+  const editorExtensions = useMemo(
+    () => writingExtensions({ typewriter, onCursor: setCursor, view: editorView }),
+    [typewriter],
+  );
+  const [goals, setGoals] = useState(readGoals);
+  const [goalEditor, setGoalEditor] = useState(false);
+  function setGoal(goal: number | null) {
+    if (!active) return;
+    const next = { ...goals };
+    if (goal === null) delete next[active.id];
+    else next[active.id] = goal;
+    setGoals(next);
+    writeGoals(next);
+  }
+  const tableCommand = (edit: Parameters<typeof editTable>[1]) => () => {
+    const view = editorView.current;
+    if (view && editTable(view, edit)) view.focus();
+  };
   // Exports read the rendered preview, so they wait until it reflects the latest edit.
   const committedPreview = useRef(preview);
   const latestContent = useRef(active?.content ?? '');
@@ -266,11 +334,11 @@ export default function App() {
   }, [narrow]);
   useEffect(() => {
     try {
-      localStorage.setItem('markedit:preferences', JSON.stringify({ dark, ratio }));
+      localStorage.setItem('markedit:preferences', JSON.stringify({ dark, ratio, typewriter }));
     } catch {
       /* Preferences are optional; document storage has its own error handling. */
     }
-  }, [dark, ratio]);
+  }, [dark, ratio, typewriter]);
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
@@ -501,6 +569,8 @@ export default function App() {
     }
   }
   function jump(heading: Heading) {
+    setActiveHeading(heading.id);
+    headingJump.current = Date.now() + 1000;
     if (view !== 'preview') editor.current?.jumpToLine(heading.line);
     const target = previewContainer.current?.querySelector<HTMLElement>(`[id="${heading.id}"]`);
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -560,6 +630,31 @@ export default function App() {
       shortcut: messages.escToExit,
       run: () => setFocus((value) => !value),
     },
+    {
+      label: typewriter ? messages.disableTypewriterMode : messages.enableTypewriterMode,
+      run: () => setTypewriter((value) => !value),
+    },
+    {
+      label: messages.setWordGoal,
+      run: () => {
+        setFocus(false);
+        setGoalEditor(true);
+      },
+      disabled: !active,
+    },
+    ...(cursor.inTable && !busy
+      ? [
+          { label: messages.formatTable, shortcut: 'Tab', run: tableCommand(tableEdits.format) },
+          {
+            label: messages.insertTableRow,
+            shortcut: 'Enter',
+            run: tableCommand(tableEdits.addRow),
+          },
+          { label: messages.insertTableColumn, run: tableCommand(tableEdits.addColumn) },
+          { label: messages.deleteTableRow, run: tableCommand(tableEdits.deleteRow) },
+          { label: messages.deleteTableColumn, run: tableCommand(tableEdits.deleteColumn) },
+        ]
+      : []),
     {
       label: dark ? messages.switchToLightTheme : messages.switchToDarkTheme,
       run: () => setDark((value) => !value),
@@ -642,6 +737,12 @@ export default function App() {
       run: () => setStorageOpen(true),
     },
     'separator',
+    {
+      label: messages.typewriterMode,
+      icon: Keyboard,
+      checked: typewriter,
+      run: () => setTypewriter((value) => !value),
+    },
     ...(narrow
       ? []
       : ([
@@ -931,8 +1032,9 @@ export default function App() {
                   <MarkdownEditor
                     key={active.id}
                     ref={editor}
-                    onScrollLine={onEditorScroll}
+                    onScrollLine={editorScroll}
                     uploadImage={saveImage}
+                    extensions={editorExtensions}
                     value={active.content}
                     onChange={(content) => workspace.edit({ content })}
                     dark={dark}
@@ -948,7 +1050,7 @@ export default function App() {
                   hidden={view === 'edit'}
                   aria-label={messages.previewArea}
                 >
-                  <div className="preview-scroll" ref={previewContainer} onScroll={onPreviewScroll}>
+                  <div className="preview-scroll" ref={previewContainer} onScroll={previewScroll}>
                     <MarkdownPreview
                       value={preview}
                       onHeadings={receiveHeadings}
@@ -968,7 +1070,7 @@ export default function App() {
                     <X size={14} />
                   </button>
                   {panel === 'outline' ? (
-                    <Outline headings={headings} onJump={jump} />
+                    <Outline headings={headings} activeId={activeHeading} onJump={jump} />
                   ) : (
                     <HistoryPanel
                       document={active}
@@ -983,14 +1085,14 @@ export default function App() {
                 </aside>
               )}
             </div>
-            <footer className="statusbar">
-              <span>
-                {messages.characterCount(Array.from(active.content.replace(/\s/g, '')).length)}
-                <span className="meta-separator">·</span>
-                {messages.lineCount(active.content.split('\n').length)}
-              </span>
-              <span className="keyboard-hint">{messages.ctrlKCommands}</span>
-            </footer>
+            <StatusBar
+              content={active.content}
+              selection={cursor.selection}
+              goal={goals[active.id] ?? null}
+              onGoal={setGoal}
+              editing={goalEditor}
+              onEditing={setGoalEditor}
+            />
           </>
         ) : (
           <div className="empty-workspace">

@@ -18,6 +18,11 @@
 - Open Markdown files (several at once) or drop them onto the page. In Chromium browsers opened files stay linked: ⌘/Ctrl S also writes the file, a chip shows when the file is behind, Save to file… links a new file, and reopening a file changed on disk reloads it while keeping the previous text in history.
 - Storage and backup dialog: persistence status with a request to protect local data, storage usage, document and image counts, and the last backup time. The browser is asked once to keep data after the first save, create, or open.
 - A dismissable reminder when no backup exists after a week of edits, or the last one is over two weeks old with changes since.
+- Pasting formatted HTML (web pages, Google Docs, Word, Notion) inserts Markdown; ⌘/Ctrl Shift V and code blocks keep plain text. Multi-block pastes start on their own lines.
+- Table editing: Tab/Shift Tab move between cells and realign columns (CJK-width aware), Tab in the last cell and Enter add rows, Enter on an empty last row leaves the table; command-menu actions format tables and insert or delete rows and columns.
+- The outline highlights the section you are reading in the editor or the preview.
+- Status bar: word count (CJK characters count individually), reading time, selection counts, and a per-document word goal with progress.
+- Typewriter scrolling keeps the cursor line centred; the setting is remembered.
 
 ## 0.1.0 — react-markedit initial package release
 

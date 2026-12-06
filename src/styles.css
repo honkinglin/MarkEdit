@@ -738,6 +738,12 @@ body.resizing .pane-splitter {
 .outline-list button:hover {
   color: var(--accent);
 }
+.outline-list button[aria-current='location'] {
+  color: var(--accent);
+  background: var(--active);
+  border-radius: 6px;
+  font-weight: 600;
+}
 .snapshot-button {
   margin: 12px 12px 0;
   padding: 8px 10px;
@@ -778,6 +784,92 @@ body.resizing .pane-splitter {
 }
 .meta-separator {
   margin: 0 7px;
+}
+.writing-stats {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+.selection-stats {
+  color: var(--accent);
+}
+.goal-anchor {
+  position: relative;
+  margin-left: 10px;
+}
+.goal-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.goal-button:hover,
+.goal-button[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--accent);
+}
+.goal-button.is-reached {
+  color: var(--accent);
+}
+.goal-meter {
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.goal-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.goal-popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 32;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 220px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+}
+.goal-popover input {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--canvas);
+  color: var(--text);
+  font: inherit;
+}
+.goal-popover input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.goal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.goal-actions .export-button {
+  width: auto;
+  height: 30px;
+  margin: 0;
+  padding: 0 12px;
 }
 .workspace-notice {
   position: absolute;
@@ -1213,6 +1305,9 @@ body.resizing .pane-splitter {
   }
 }
 @media (max-width: 560px) {
+  .stat-extra {
+    display: none;
+  }
   .title-field::after,
   .title-field input {
     font-size: 13px;

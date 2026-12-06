@@ -25,10 +25,10 @@ The same editing capabilities are available as standalone React editor and previ
 
 | Capability               | What you get                                                                                                                                        |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Focused editing**      | CodeMirror 6, formatting tools and shortcuts, search and replace, undo and redo, and edit, split, preview, and focus modes.                         |
+| **Focused editing**      | CodeMirror 6, formatting tools and shortcuts, search and replace, undo and redo, edit, split, preview, and focus modes, and typewriter scrolling.   |
 | **Rich expression**      | GFM tables and task lists, KaTeX formulas, Mermaid diagrams, and on-demand syntax highlighting.                                                     |
 | **Organized documents**  | Multiple documents, search, autosave, trash, version snapshots, and cross-tab synchronization.                                                      |
-| **Long-form navigation** | A heading outline, unique anchors, source and preview navigation, and synchronized scrolling.                                                       |
+| **Long-form navigation** | A heading outline that follows your position, unique anchors, source and preview navigation, and synchronized scrolling.                            |
 | **Portable content**     | Open and drop .md files, save back to them in Chromium browsers, Markdown, zip, HTML, and PDF export, copy as rich text, local images, and backups. |
 | **Everyday comfort**     | A command menu that also searches your documents, keyboard shortcuts, light and dark themes, adjustable panes, and responsive layouts.              |
 
@@ -43,6 +43,13 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 **Share without a server.** A read-only share link stores the document, compressed, in the URL fragment (`#share=…`). Fragments are never sent to the hosting server. Recipients see a read-only view and can save a copy; pasted images stay in your browser and are not included.
 
 **Works offline and installs as an app.** After the first visit, a service worker keeps the app shell available offline, and supporting browsers offer _Install app_ from the More menu. New versions are announced in the app and applied when you choose to reload. External images in your documents still send requests to their image hosts.
+
+### Writing aids
+
+- **Paste from anywhere.** Formatted text copied from web pages, Google Docs, Word, or Notion is pasted as Markdown: headings, emphasis, links, lists, tables, and code blocks. ⌘/Ctrl Shift V pastes plain text.
+- **Tables without counting pipes.** In a table, Tab and Shift Tab move between cells and keep the columns aligned (wide CJK characters included); Tab in the last cell adds a row. Enter adds a row below, and Enter on an empty last row leaves the table. The command menu can also format a table and insert or delete rows and columns.
+- **Know where you are.** The status bar counts words (each CJK character counts as one), characters, lines, and reading time, and counts the selection when there is one. Set a per-document word goal from the target icon.
+- **Typewriter scrolling** keeps the line you are writing in the middle of the editor. Turn it on from the More menu or the command menu.
 
 ### Words, code, formulas, and diagrams
 
