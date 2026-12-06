@@ -158,6 +158,10 @@ export const en = {
   insertTableColumn: 'Insert table column to the right',
   deleteTableRow: 'Delete table row',
   deleteTableColumn: 'Delete table column',
+  recoveredFilename: (name: string) => `${name} (recovered).md`,
+  recoveredEdits: (name: string) => `Restored unsaved edits to ${name}.`,
+  recoveredCopy: (name: string) =>
+    `Unsaved edits to ${name} were restored as a separate document because it changed elsewhere.`,
   export: 'Export',
   moreActions: 'More actions',
   resizePanes: 'Resize editor and preview',

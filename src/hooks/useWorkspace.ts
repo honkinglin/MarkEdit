@@ -3,6 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DRAFT_KEY } from '../lib/draft';
 import { ConflictError, openRepository } from '../lib/documents';
 import type { DocumentInput, DocumentRecord, DocumentRepository } from '../lib/documents';
+import { clearRescue, readRescues, resolveRescue, writeRescue } from '../lib/rescue';
+
+/** What happened to edits rescued from the previous visit. */
+export type Recovered = { kind: 'applied' | 'copied'; name: string } | null;
 
 /** `initialId` selects that document on load when it exists and is not in the trash. */
 export function useWorkspace(initialId: string | null = null) {
@@ -16,6 +20,9 @@ export function useWorkspace(initialId: string | null = null) {
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
   const [epoch, setEpoch] = useState(0);
+  const [recovered, setRecovered] = useState<Recovered>(null);
+  // A copy is made once per rescued document, even if loading runs twice.
+  const copiedRescues = useRef(new Set<string>());
   const repository = useRef<DocumentRepository | null>(null);
   const current = useRef<DocumentRecord | null>(null);
   const dirty = useRef(false);
@@ -60,6 +67,25 @@ export function useWorkspace(initialId: string | null = null) {
       try {
         opened = await openRepository();
         await opened.initialize(() => localStorage.getItem(DRAFT_KEY));
+        // Edits that the last visit could not store in time.
+        const pending: { doc: DocumentRecord; name: string; content: string }[] = [];
+        let note: Recovered = null;
+        for (const rescue of readRescues()) {
+          const stored = await opened.get(rescue.id);
+          const outcome = resolveRescue(rescue, stored);
+          if (outcome === 'apply' && stored) {
+            pending.push({ doc: stored, name: rescue.name, content: rescue.content });
+            note = { kind: 'applied', name: rescue.name };
+          } else if (outcome === 'copy' && !copiedRescues.current.has(rescue.id)) {
+            copiedRescues.current.add(rescue.id);
+            await opened.create({
+              name: messages.recoveredFilename(rescue.name.replace(/\.md$/i, '')),
+              content: rescue.content,
+            });
+            note = { kind: 'copied', name: rescue.name };
+          }
+          if (outcome !== 'apply') clearRescue(rescue.id);
+        }
         const docs = await opened.list();
         if (disposed) {
           opened.close();
@@ -68,7 +94,24 @@ export function useWorkspace(initialId: string | null = null) {
         repository.current = opened;
         setDocuments(docs);
         const open = docs.filter((doc) => doc.deletedAt === null);
-        select(open.find((doc) => doc.id === preferred.current) ?? open[0] ?? null);
+        const restored = pending.find((item) => item.doc.id === preferred.current) ?? pending[0];
+        const first = restored?.doc ?? open.find((doc) => doc.id === preferred.current) ?? open[0];
+        select(first ?? null);
+        if (restored) {
+          // Continue as unsaved edits so autosave stores them like any other change.
+          current.current = { ...restored.doc, name: restored.name, content: restored.content };
+          dirty.current = true;
+          setActive(current.current);
+          setStatus('pending');
+        }
+        // Other documents' rescued edits are saved straight away.
+        for (const item of pending)
+          if (item !== restored) {
+            await opened.save({ ...item.doc, name: item.name, content: item.content });
+            clearRescue(item.doc.id);
+          }
+        if (pending.length > 1) setDocuments(await opened.list());
+        setRecovered(note);
         setError('');
       } catch (reason) {
         opened?.close();
@@ -103,6 +146,7 @@ export function useWorkspace(initialId: string | null = null) {
             dirty.current = changed;
             setActive(next);
             setStatus(changed ? 'pending' : 'saved');
+            if (!changed) clearRescue(saved.id);
           }
           setError('');
           await refresh();
@@ -128,11 +172,27 @@ export function useWorkspace(initialId: string | null = null) {
   }, [active, status, busy, flush]);
 
   useEffect(() => {
+    // Store unsaved text synchronously; IndexedDB may not finish before the page goes away.
+    const rescue = () => {
+      const doc = current.current;
+      if (!dirty.current || !doc) return true;
+      return writeRescue({
+        id: doc.id,
+        revision: doc.revision,
+        name: doc.name,
+        content: doc.content,
+        savedAt: Date.now(),
+      });
+    };
     const guard = (event: BeforeUnloadEvent) => {
-      if (dirty.current) {
+      // Only ask before leaving if the text could not be kept for the next visit.
+      if (!rescue()) {
         event.preventDefault();
         event.returnValue = '';
       }
+    };
+    const onPageHide = () => {
+      rescue();
     };
     const check = async () => {
       try {
@@ -163,8 +223,11 @@ export function useWorkspace(initialId: string | null = null) {
       void check();
     };
     const onHidden = () => {
-      if (document.visibilityState === 'hidden' && dirty.current)
+      if (document.visibilityState === 'hidden' && dirty.current) {
+        // Phones may discard hidden tabs without further events.
+        rescue();
         void flush().catch(() => undefined);
+      }
     };
     if (typeof BroadcastChannel !== 'undefined') {
       channel.current = new BroadcastChannel('markedit-workspace');
@@ -172,12 +235,14 @@ export function useWorkspace(initialId: string | null = null) {
     }
     window.addEventListener('focus', onFocus);
     window.addEventListener('beforeunload', guard);
+    window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', onHidden);
     return () => {
       channel.current?.close();
       channel.current = null;
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('beforeunload', guard);
+      window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onHidden);
     };
   }, [flush, refresh, report, select]);
@@ -218,6 +283,8 @@ export function useWorkspace(initialId: string | null = null) {
     conflict,
     busy,
     ready: !!repository.current,
+    /** Set once when edits from the previous visit were restored. */
+    recovered,
     /** The open document as of now, including edits not yet rendered. */
     peek: () => current.current,
     edit,

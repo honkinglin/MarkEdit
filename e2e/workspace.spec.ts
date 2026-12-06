@@ -270,6 +270,19 @@ test('writing aids: rich paste, table keys, word stats, goals, and typewriter mo
   ).toHaveAttribute('aria-checked', 'true');
 });
 
+test('edits typed right before a reload are kept', async ({ page }) => {
+  await ready(page);
+  const input = page.getByRole('textbox', { name: 'Markdown source', exact: true });
+  await replaceMarkdown(page, 'Markdown source', '# Kept\n\nTyped just before leaving');
+  // Reload at once, inside the autosave delay.
+  await page.reload();
+  await expect(page.getByText('Restored unsaved edits to Getting started.md.')).toBeVisible();
+  await expect(input).toContainText('Typed just before leaving');
+  await expect(page.getByRole('status').getByText('All changes saved locally')).toBeVisible();
+  await page.reload();
+  await expect(input).toContainText('Typed just before leaving');
+});
+
 async function pasteImage(page: Page) {
   await page
     .getByRole('textbox', { name: 'Markdown source', exact: true })

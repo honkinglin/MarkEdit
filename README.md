@@ -34,7 +34,7 @@ The same editing capabilities are available as standalone React editor and previ
 
 ### Your documents stay in your browser
 
-MarkEdit stores documents in IndexedDB. Version snapshots, recoverable trash, and exportable backups help you recover and move your work.
+MarkEdit stores documents in IndexedDB and saves as you type. If you close or reload the page before a save finishes, the unsaved text is restored on your next visit. Version snapshots, recoverable trash, and exportable backups help you recover and move your work.
 
 There is no automatic cloud sync. Clearing site data deletes local documents, so export backups regularly. **Storage and backup** in the More menu shows whether the browser has agreed to keep your data, how much space is used, and when you last backed up; MarkEdit reminds you when a backup is overdue.
 

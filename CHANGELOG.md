@@ -23,6 +23,7 @@
 - The outline highlights the section you are reading in the editor or the preview.
 - Status bar: word count (CJK characters count individually), reading time, selection counts, and a per-document word goal with progress.
 - Typewriter scrolling keeps the cursor line centred; the setting is remembered.
+- Fixed: edits made in the last moment before closing or reloading the page could be lost while autosave was pending. Unsaved text is now kept synchronously and restored on the next visit (as a separate copy if the document changed elsewhere); the leave-page prompt only appears if it cannot be kept.
 
 ## 0.1.0 — react-markedit initial package release
 

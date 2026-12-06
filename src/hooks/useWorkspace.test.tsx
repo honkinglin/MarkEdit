@@ -138,3 +138,77 @@ describe('工作台保存与切换', () => {
     expect(localStorage.getItem(DRAFT_KEY)).toBe(legacy);
   });
 });
+
+describe('unsaved edits survive leaving the page', () => {
+  async function remount() {
+    await act(async () => root.unmount());
+    host.remove();
+    await mount();
+  }
+
+  it('restores edits made just before the page went away and saves them', async () => {
+    await mount();
+    const id = api.active!.id;
+    act(() => api.edit({ content: 'typed right before closing' }));
+    window.dispatchEvent(new Event('pagehide'));
+    expect(localStorage.getItem(`markedit-unsaved:${id}`)).toContain('typed right before closing');
+    await remount();
+    expect(api.active?.id).toBe(id);
+    expect(api.active?.content).toBe('typed right before closing');
+    expect(api.recovered).toEqual({ kind: 'applied', name: api.active!.name });
+    await act(async () => {
+      await api.flush();
+    });
+    const repo = await openRepository();
+    expect((await repo.get(id))?.content).toBe('typed right before closing');
+    repo.close();
+    expect(localStorage.getItem(`markedit-unsaved:${id}`)).toBeNull();
+  });
+
+  it('keeps rescued text as a copy when another tab saved in the meantime', async () => {
+    await mount();
+    const id = api.active!.id;
+    act(() => api.edit({ content: 'my unsaved text' }));
+    window.dispatchEvent(new Event('pagehide'));
+    await act(async () => root.unmount());
+    host.remove();
+    const repo = await openRepository();
+    await repo.save({ ...(await repo.get(id))!, content: 'other tab text' });
+    await mount();
+    expect((await repo.get(id))?.content).toBe('other tab text');
+    const copy = (await repo.list()).find((doc) => doc.content === 'my unsaved text');
+    expect(copy?.name).toMatch(/\(recovered\)\.md$/);
+    expect(api.recovered?.kind).toBe('copied');
+    repo.close();
+  });
+
+  it('only asks before leaving when the text cannot be kept', async () => {
+    await mount();
+    act(() => api.edit({ content: 'pending' }));
+    const kept = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(kept);
+    expect(kept.defaultPrevented).toBe(false);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    const blocked = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(blocked);
+    expect(blocked.defaultPrevented).toBe(true);
+  });
+
+  it('drops rescued text the store already has', async () => {
+    await mount();
+    const id = api.active!.id;
+    act(() => api.edit({ content: 'saved anyway' }));
+    window.dispatchEvent(new Event('pagehide'));
+    await act(async () => {
+      await api.flush();
+    });
+    // A save that finished cleans up the rescued copy.
+    expect(localStorage.getItem(`markedit-unsaved:${id}`)).toBeNull();
+    window.dispatchEvent(new Event('pagehide'));
+    await remount();
+    expect(api.recovered).toBeNull();
+    expect(api.documents.filter((doc) => doc.deletedAt === null)).toHaveLength(1);
+  });
+});

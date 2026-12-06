@@ -240,6 +240,15 @@ export default function App() {
     committedPreview.current = preview;
   }, [preview]);
   const notify = useCallback((text: string) => setNotice({ text, key: Date.now() }), []);
+  const recovered = workspace.recovered;
+  useEffect(() => {
+    if (recovered)
+      notify(
+        recovered.kind === 'applied'
+          ? messages.recoveredEdits(recovered.name)
+          : messages.recoveredCopy(recovered.name),
+      );
+  }, [recovered, notify]);
   const files = useLocalFiles(workspace, notify);
   const dragging = useFileDrop(files.openEntries, ready && incoming === null);
 
