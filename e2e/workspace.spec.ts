@@ -246,7 +246,8 @@ test('pasted images are stored locally and exported with the document', async ({
   await exportMenu.click();
   await page.getByRole('menuitem', { name: 'HTML page (.html)' }).click();
   const htmlFile = await downloaded;
-  expect(htmlFile.suggestedFilename()).toBe('Getting started.html');
+  // WebKit on Linux replaces spaces in download names with underscores.
+  expect(htmlFile.suggestedFilename()).toMatch(/^Getting[ _]started\.html$/);
   const html = await readFile((await htmlFile.path())!, 'utf8');
   expect(html).toMatch(/<h1 id="[a-z-]*images">Images<\/h1>/);
   expect(html).toContain('src="data:image/png;base64,');
