@@ -19,15 +19,13 @@ export function registerServiceWorker(onUpdate: (activate: () => void) => void) 
     void navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)
       .then((registration) => {
-        const offer = (worker: ServiceWorker | null) => {
-          // A first install has no controller yet: nothing to update.
-          if (worker && navigator.serviceWorker.controller)
-            onUpdate(() => {
-              requested = true;
-              worker.postMessage('SKIP_WAITING');
-            });
-        };
-        offer(registration.waiting);
+        const offer = (worker: ServiceWorker) =>
+          onUpdate(() => {
+            requested = true;
+            worker.postMessage('SKIP_WAITING');
+          });
+        // A waiting worker means an older one is still in charge of this page.
+        if (registration.waiting && navigator.serviceWorker.controller) offer(registration.waiting);
         void navigator.serviceWorker.ready.then((ready) => {
           const urls = performance
             .getEntriesByType('resource')
@@ -37,7 +35,12 @@ export function registerServiceWorker(onUpdate: (activate: () => void) => void) 
         });
         registration.addEventListener('updatefound', () => {
           const worker = registration.installing;
-          worker?.addEventListener('statechange', () => {
+          // Decide now: on a first install there is no active worker yet. Checking the
+          // controller later is unreliable, because the first worker claims the page
+          // and Safari can report 'installed' after that.
+          const replacing = registration.active !== null && registration.active !== worker;
+          if (!worker || !replacing) return;
+          worker.addEventListener('statechange', () => {
             if (worker.state === 'installed') offer(worker);
           });
         });
