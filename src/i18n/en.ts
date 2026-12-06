@@ -31,7 +31,6 @@ export const en = {
   enableScrollSync: 'Enable scroll sync',
   newDocument: 'New document',
   saveCurrentDocument: 'Save current document',
-  importMarkdownAsANewDocument: 'Import Markdown as a new document',
   exportCurrentMarkdown: 'Export current Markdown',
   backUpAllDocumentsAndHistory: 'Back up all documents and history',
   importWorkspaceBackup: 'Import workspace backup',
@@ -103,9 +102,46 @@ export const en = {
   recentDocuments: 'Recent documents',
   currentDocument: 'Current',
   searchResults: 'Results',
+  openMarkdownFiles: 'Open Markdown files…',
+  saveToFile: 'Save to file…',
+  stopSyncingWithFile: 'Stop syncing with file',
+  savedToFile: (name: string) => `Saved to ${name}`,
+  fileWriteDenied: (name: string) =>
+    `Saved in this browser, but ${name} was not updated because write access was not granted.`,
+  fileWriteFailed: (name: string) =>
+    `Saved in this browser, but ${name} could not be written. Use Save to file… to choose a location.`,
+  fileUnlinked: (name: string) => `No longer syncing with ${name}`,
+  openedFiles: (count: number) => (count === 1 ? 'Opened 1 file' : `Opened ${count} files`),
+  reloadedFromFile: (name: string) =>
+    `Reloaded ${name} from disk. The previous text is in version history.`,
+  skippedFiles: (count: number) =>
+    `${count === 1 ? '1 file was' : `${count} files were`} skipped: only Markdown or text files up to 1 MB can be opened.`,
+  linkedToFile: (name: string) => `Linked to ${name}. ⌘/Ctrl S also writes the file.`,
+  fileHasUnsavedChanges: (name: string) =>
+    `${name} is behind this document. Press ⌘/Ctrl S to write it.`,
+  dropToOpen: 'Drop Markdown files to open them',
+  storageAndBackup: 'Storage and backup',
+  closeStorageDialog: 'Close storage and backup',
+  storageNote:
+    'Documents are saved only in this browser. A backup file restores everything, including history and images, in any browser.',
+  storageProtected: 'Protected: the browser will not clear these documents to free up space.',
+  storageNotProtected: 'Not protected: the browser may clear these documents when space runs low.',
+  storageUnknown: 'This browser does not report whether local data is protected.',
+  protectStorage: 'Protect my documents',
+  storageDenied:
+    'The browser declined. Installing the app or backing up regularly keeps your work safe.',
+  storageUsage: (used: string, quota: string) => `Using ${used} of ${quota} available`,
+  storageCounts: (documents: number, images: number) =>
+    `${documents} ${documents === 1 ? 'document' : 'documents'} · ${images} ${images === 1 ? 'image' : 'images'}`,
+  lastBackup: (date: string) => `Last backup: ${date}`,
+  neverBackedUp: 'No backup yet',
+  backUpNow: 'Back up now',
+  backupReminderNever:
+    'Your documents are stored only in this browser. Download a backup to keep them safe.',
+  backupReminderDays: (days: number) =>
+    `Your last backup was ${days} days ago, and you have made changes since.`,
   export: 'Export',
   moreActions: 'More actions',
-  importMarkdown: 'Import Markdown',
   resizePanes: 'Resize editor and preview',
   resizePanesHint: 'Drag to resize · Double-click to reset',
   confirmReload:

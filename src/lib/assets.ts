@@ -204,3 +204,8 @@ export async function cleanupUnusedAssets(
   }
   return removed;
 }
+
+/** Number of stored images. */
+export async function assetCount() {
+  return request((await store('readonly')).count());
+}

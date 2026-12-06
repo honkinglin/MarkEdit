@@ -15,6 +15,9 @@
 - The open document's id is kept in the address bar (`#/doc/<id>`): refresh, bookmarks, and Back/Forward return to the same document; unknown ids show a notice.
 - The command menu (⌘/Ctrl K) also searches documents by title and content, with snippets, recent documents, and full arrow-key navigation.
 - Stored images that no document or snapshot references are deleted once per session after a 7-day grace period.
+- Open Markdown files (several at once) or drop them onto the page. In Chromium browsers opened files stay linked: ⌘/Ctrl S also writes the file, a chip shows when the file is behind, Save to file… links a new file, and reopening a file changed on disk reloads it while keeping the previous text in history.
+- Storage and backup dialog: persistence status with a request to protect local data, storage usage, document and image counts, and the last backup time. The browser is asked once to keep data after the first save, create, or open.
+- A dismissable reminder when no backup exists after a week of edits, or the last one is over two weeks old with changes since.
 
 ## 0.1.0 — react-markedit initial package release
 

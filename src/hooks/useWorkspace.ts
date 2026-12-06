@@ -218,6 +218,8 @@ export function useWorkspace(initialId: string | null = null) {
     conflict,
     busy,
     ready: !!repository.current,
+    /** The open document as of now, including edits not yet rendered. */
+    peek: () => current.current,
     edit,
     flush,
     setError,
@@ -233,6 +235,15 @@ export function useWorkspace(initialId: string | null = null) {
       action(async (repo) => {
         select(await repo.create(input));
       }),
+    /** Creates several documents and opens the first; resolves to them, or null on failure. */
+    createMany: async (inputs: DocumentInput[]) => {
+      const created: DocumentRecord[] = [];
+      const ok = await action(async (repo) => {
+        for (const input of inputs) created.push(await repo.create(input));
+        if (created[0]) select(created[0]);
+      });
+      return ok ? created : null;
+    },
     remove: () =>
       action(async (repo) => {
         if (!current.current) return;

@@ -380,3 +380,130 @@ test('document links, Back/Forward, and the command menu document search', async
   ).toBeVisible();
   await expect(name).toHaveValue('Planning.md');
 });
+
+test('Markdown files open from the file input and by drag and drop', async ({ page }) => {
+  await ready(page);
+  const name = page.getByRole('textbox', { name: 'Document name' });
+  await page.locator('input[type="file"][accept*=".md"]').setInputFiles([
+    { name: 'alpha.md', mimeType: 'text/markdown', buffer: Buffer.from('# Alpha') },
+    { name: 'beta.md', mimeType: 'text/markdown', buffer: Buffer.from('# Beta') },
+  ]);
+  await expect(page.getByText('Opened 2 files', { exact: true })).toBeVisible();
+  await expect(name).toHaveValue('alpha.md');
+
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(['# Dropped\n\nfrom disk'], 'dropped.md', { type: 'text/markdown' }));
+    data.items.add(new File(['zip'], 'archive.zip', { type: 'application/zip' }));
+    const target = document.querySelector('.cm-content')!;
+    for (const type of ['dragenter', 'dragover', 'drop'])
+      target.dispatchEvent(
+        new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }),
+      );
+  });
+  await expect(name).toHaveValue('dropped.md');
+  await expect(page.getByRole('textbox', { name: 'Markdown source' })).toContainText('from disk');
+  await expect(page.getByRole('alert')).toContainText('1 file was skipped');
+});
+
+test('storage dialog backs up and the reminder appears after a week of edits', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('markedit-backup'))
+      localStorage.setItem(
+        'markedit-backup',
+        JSON.stringify({
+          firstSeenAt: Date.now() - 10 * 864e5,
+          lastBackupAt: null,
+          snoozedUntil: 0,
+        }),
+      );
+  });
+  await ready(page);
+  await replaceMarkdown(page, 'Markdown source', '# Edited');
+  await command(page, 'Save current document');
+  const reminder = page.getByRole('status').filter({ hasText: 'Download a backup' });
+  await expect(reminder).toBeVisible();
+
+  await command(page, 'Storage and backup');
+  const dialog = page.getByRole('dialog', { name: 'Storage and backup' });
+  await expect(dialog).toContainText('No backup yet');
+  await expect(dialog).toContainText(/1 document/);
+  const downloaded = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Back up now' }).click();
+  expect((await downloaded).suggestedFilename()).toMatch(/^markedit-backup-.*\.json$/);
+  await expect(dialog).toContainText('Last backup:');
+  await expect(reminder).not.toBeVisible();
+  await dialog.getByRole('button', { name: 'Close storage and backup' }).click();
+  await expect(dialog).not.toBeVisible();
+});
+
+test('linked files are written on save and reloaded when changed on disk', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The File System Access API is Chromium-only.');
+  // Real pickers cannot be driven from tests; hand back files from the origin-private file system.
+  await page.addInitScript(() => {
+    const file = async (name: string, text?: string) => {
+      const root = await navigator.storage.getDirectory();
+      const handle = await root.getFileHandle(name, { create: true });
+      if (text !== undefined) {
+        const writable = await handle.createWritable();
+        await writable.write(text);
+        await writable.close();
+      }
+      return handle;
+    };
+    Object.assign(window, {
+      showOpenFilePicker: async () => [await file('linked.md')],
+      showSaveFilePicker: async () => file('saved-as.md', ''),
+      __writeDisk: (name: string, text: string) => file(name, text),
+      __readDisk: async (name: string) => (await (await file(name)).getFile()).text(),
+    });
+  });
+  await ready(page);
+  await page.evaluate(() =>
+    (window as unknown as { __writeDisk: (n: string, t: string) => Promise<unknown> }).__writeDisk(
+      'linked.md',
+      '# On disk',
+    ),
+  );
+  const readDisk = (name: string) =>
+    page.evaluate(
+      (file) =>
+        (window as unknown as { __readDisk: (n: string) => Promise<string> }).__readDisk(file),
+      name,
+    );
+  const name = page.getByRole('textbox', { name: 'Document name' });
+
+  await command(page, 'Open Markdown files…');
+  await expect(name).toHaveValue('linked.md');
+  const chip = page.getByRole('button', { name: /Linked to linked\.md/ });
+  await expect(chip).toBeVisible();
+
+  await replaceMarkdown(page, 'Markdown source', '# Edited in MarkEdit');
+  await expect(page.getByRole('button', { name: /linked\.md is behind/ })).toBeVisible();
+  await command(page, 'Save current document');
+  await expect(page.getByText('Saved to linked.md', { exact: true })).toBeVisible();
+  expect(await readDisk('linked.md')).toBe('# Edited in MarkEdit');
+  await expect(chip).toBeVisible();
+
+  // Opening the same file again after an outside edit reloads it in place.
+  await page.evaluate(() =>
+    (window as unknown as { __writeDisk: (n: string, t: string) => Promise<unknown> }).__writeDisk(
+      'linked.md',
+      '# Changed elsewhere',
+    ),
+  );
+  await command(page, 'Open Markdown files…');
+  await expect(page.getByText('Reloaded linked.md from disk', { exact: false })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Markdown source' })).toContainText(
+    'Changed elsewhere',
+  );
+
+  await command(page, 'Save to file…');
+  await expect(page.getByText('Saved to saved-as.md', { exact: true })).toBeVisible();
+  expect(await readDisk('saved-as.md')).toBe('# Changed elsewhere');
+  await command(page, 'Stop syncing with file');
+  await expect(page.getByRole('button', { name: /saved-as\.md/ })).not.toBeVisible();
+});

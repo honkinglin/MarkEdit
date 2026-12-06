@@ -23,20 +23,22 @@ The same editing capabilities are available as standalone React editor and previ
 
 ## Built for thoughtful writing
 
-| Capability               | What you get                                                                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Focused editing**      | CodeMirror 6, formatting tools and shortcuts, search and replace, undo and redo, and edit, split, preview, and focus modes.            |
-| **Rich expression**      | GFM tables and task lists, KaTeX formulas, Mermaid diagrams, and on-demand syntax highlighting.                                        |
-| **Organized documents**  | Multiple documents, search, autosave, trash, version snapshots, and cross-tab synchronization.                                         |
-| **Long-form navigation** | A heading outline, unique anchors, source and preview navigation, and synchronized scrolling.                                          |
-| **Portable content**     | Markdown, zip, HTML, and PDF export, copy as rich text, pasted images stored locally, and workspace backups.                           |
-| **Everyday comfort**     | A command menu that also searches your documents, keyboard shortcuts, light and dark themes, adjustable panes, and responsive layouts. |
+| Capability               | What you get                                                                                                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Focused editing**      | CodeMirror 6, formatting tools and shortcuts, search and replace, undo and redo, and edit, split, preview, and focus modes.                         |
+| **Rich expression**      | GFM tables and task lists, KaTeX formulas, Mermaid diagrams, and on-demand syntax highlighting.                                                     |
+| **Organized documents**  | Multiple documents, search, autosave, trash, version snapshots, and cross-tab synchronization.                                                      |
+| **Long-form navigation** | A heading outline, unique anchors, source and preview navigation, and synchronized scrolling.                                                       |
+| **Portable content**     | Open and drop .md files, save back to them in Chromium browsers, Markdown, zip, HTML, and PDF export, copy as rich text, local images, and backups. |
+| **Everyday comfort**     | A command menu that also searches your documents, keyboard shortcuts, light and dark themes, adjustable panes, and responsive layouts.              |
 
 ### Your documents stay in your browser
 
 MarkEdit stores documents in IndexedDB. Version snapshots, recoverable trash, and exportable backups help you recover and move your work.
 
-There is no automatic cloud sync. Clearing site data deletes local documents, so export backups regularly.
+There is no automatic cloud sync. Clearing site data deletes local documents, so export backups regularly. **Storage and backup** in the More menu shows whether the browser has agreed to keep your data, how much space is used, and when you last backed up; MarkEdit reminds you when a backup is overdue.
+
+In Chrome and Edge, files opened with **Open Markdown files…** (or dropped onto the page) stay linked: ⌘/Ctrl S saves the document and writes the file on disk. **Save to file…** links a document to a new file. Other browsers import the file as a copy.
 
 **Share without a server.** A read-only share link stores the document, compressed, in the URL fragment (`#share=…`). Fragments are never sent to the hosting server. Recipients see a read-only view and can save a copy; pasted images stay in your browser and are not included.
 

@@ -15,6 +15,9 @@ import {
   FileArchive,
   FileCode2,
   FileText,
+  HardDrive,
+  Save,
+  Unlink,
   Focus,
   History,
   Languages,
@@ -55,6 +58,17 @@ import { useScrollSync } from './hooks/useScrollSync';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { routeDocumentId, useDocumentRoute } from './hooks/useDocumentRoute';
+import { useLocalFiles } from './hooks/useLocalFiles';
+import { useFileDrop } from './hooks/useFileDrop';
+import { StorageDialog } from './components/StorageDialog';
+import {
+  SNOOZE,
+  backupReminder,
+  readBackupState,
+  requestPersistence,
+  writeBackupState,
+} from './lib/storage';
+import type { BackupState } from './lib/storage';
 import { markdownFilename } from './lib/draft';
 import { exportBackup, parseBackup, parseBackupImages } from './lib/documents';
 import {
@@ -117,6 +131,8 @@ export default function App() {
   const [panel, setPanel] = useState<'outline' | 'history' | null>(null);
   const [menu, setMenu] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [storageOpen, setStorageOpen] = useState(false);
+  const [backupState, setBackupState] = useState(() => readBackupState());
   const [update, setUpdate] = useState<(() => void) | null>(null);
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [incoming, setIncoming] = useState<IncomingShare | null>(() =>
@@ -156,6 +172,8 @@ export default function App() {
     committedPreview.current = preview;
   }, [preview]);
   const notify = useCallback((text: string) => setNotice({ text, key: Date.now() }), []);
+  const files = useLocalFiles(workspace, notify);
+  const dragging = useFileDrop(files.openEntries, ready && incoming === null);
 
   useEffect(() => {
     registerServiceWorker((activate) => setUpdate(() => activate));
@@ -261,14 +279,43 @@ export default function App() {
     persistLocale(next);
     setLanguage(next);
   }
-  const flush = workspace.flush;
-  const save = useCallback(
-    () =>
-      void flush()
-        .then(() => notify(messages.documentSaved))
-        .catch(() => undefined),
-    [flush, notify],
-  );
+  const updateBackupState = (patch: Partial<BackupState>) =>
+    setBackupState((state) => {
+      const next = { ...state, ...patch };
+      writeBackupState(next);
+      return next;
+    });
+  /**
+   * After the first deliberate save, create, or open, ask the browser to keep
+   * this site's data. It is asked once: some browsers show a prompt.
+   */
+  function protectStorage() {
+    try {
+      if (localStorage.getItem('markedit-persist-asked')) return;
+      localStorage.setItem('markedit-persist-asked', '1');
+    } catch {
+      return;
+    }
+    void navigator.storage
+      ?.persisted?.()
+      .then((persisted) => (persisted ? true : requestPersistence()))
+      .catch(() => undefined);
+  }
+  function save() {
+    protectStorage();
+    void workspace
+      .flush()
+      .then(async () => {
+        const doc = workspace.peek();
+        const link = files.linked;
+        if (doc && link?.id === doc.id) {
+          if (await files.writeLinked(doc)) notify(messages.savedToFile(link.name));
+        } else notify(messages.documentSaved);
+      })
+      .catch(() => undefined);
+  }
+  const saveShortcut = useRef(save);
+  saveShortcut.current = save;
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
       if (event.isComposing) return;
@@ -278,20 +325,33 @@ export default function App() {
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        save();
+        saveShortcut.current();
       }
       if (event.key === 'Escape') setFocus(false);
     };
     window.addEventListener('keydown', shortcuts);
     return () => window.removeEventListener('keydown', shortcuts);
-  }, [save]);
+  }, []);
 
   async function run(promise: Promise<boolean>, message: string) {
     if (await promise) notify(message);
   }
   function create() {
+    protectStorage();
     if (narrow) setSidebar(false);
     void run(workspace.create(), messages.documentCreated);
+  }
+  // The picker must open inside the click, so choose the path synchronously.
+  function openFiles() {
+    protectStorage();
+    if (files.supported) void files.openWithPicker();
+    else fileInput.current?.click();
+  }
+  function saveToFile() {
+    const doc = workspace.peek();
+    if (!doc) return;
+    if (files.supported) void files.saveAs(doc, markdownFilename(doc.name));
+    else download();
   }
   function download() {
     if (!active) return;
@@ -397,6 +457,7 @@ export default function App() {
         'application/json;charset=utf-8',
       );
       notify(messages.backupComplete(records.length));
+      updateBackupState({ lastBackupAt: Date.now(), snoozedUntil: 0 });
     } catch {
       /* The workspace displays persistence errors. */
     }
@@ -464,11 +525,13 @@ export default function App() {
       run: save,
       disabled: !active || busy,
     },
-    {
-      label: messages.importMarkdownAsANewDocument,
-      run: () => fileInput.current?.click(),
-      disabled: !ready || busy,
-    },
+    { label: messages.openMarkdownFiles, run: openFiles, disabled: !ready || busy },
+    ...(files.supported
+      ? [{ label: messages.saveToFile, run: saveToFile, disabled: !active || busy }]
+      : []),
+    ...(files.linked
+      ? [{ label: messages.stopSyncingWithFile, run: () => void files.unlink() }]
+      : []),
     { label: messages.exportCurrentMarkdown, run: download, disabled: !active },
     ...(hasLocalImages
       ? [{ label: messages.exportMarkdownWithImages, run: () => void exportZip() }]
@@ -488,6 +551,7 @@ export default function App() {
       run: () => backupInput.current?.click(),
       disabled: !ready || busy,
     },
+    { label: messages.storageAndBackup, run: () => setStorageOpen(true), disabled: !ready },
     { label: messages.saveVersionSnapshot, run: checkpoint, disabled: !active || busy },
     { label: messages.viewVersionHistory, run: () => setPanel('history'), disabled: !active },
     { label: messages.viewDocumentOutline, run: () => setPanel('outline') },
@@ -502,6 +566,7 @@ export default function App() {
     },
   ];
 
+  const reminder = ready && active ? backupReminder(backupState, documents) : null;
   const themeLabel = dark ? messages.switchToLightTheme : messages.switchToDarkTheme;
   const languageLabel = language === 'en' ? messages.switchToChinese : messages.switchToEnglish;
   // On narrow screens the toolbar collapses into this menu.
@@ -534,11 +599,30 @@ export default function App() {
         ] satisfies MenuEntry[])
       : []),
     {
-      label: messages.importMarkdown,
+      label: messages.openMarkdownFiles,
       icon: ArrowUpFromLine,
       disabled: !ready || busy,
-      run: () => fileInput.current?.click(),
+      run: openFiles,
     },
+    ...(files.supported
+      ? ([
+          {
+            label: messages.saveToFile,
+            icon: Save,
+            disabled: !active || busy,
+            run: saveToFile,
+          },
+        ] satisfies MenuEntry[])
+      : []),
+    ...(files.linked
+      ? ([
+          {
+            label: messages.stopSyncingWithFile,
+            icon: Unlink,
+            run: () => void files.unlink(),
+          },
+        ] satisfies MenuEntry[])
+      : []),
     {
       label: messages.backUpAllDocumentsAndHistory,
       icon: DatabaseBackup,
@@ -550,6 +634,12 @@ export default function App() {
       icon: ArchiveRestore,
       disabled: !ready || busy,
       run: () => backupInput.current?.click(),
+    },
+    {
+      label: messages.storageAndBackup,
+      icon: HardDrive,
+      disabled: !ready,
+      run: () => setStorageOpen(true),
     },
     'separator',
     ...(narrow
@@ -660,6 +750,25 @@ export default function App() {
               <span className="status-dot" aria-hidden="true" />
               <span className={status === 'saved' ? 'sr-only' : 'save-text'}>{statusText}</span>
             </span>
+            {files.linked && (
+              <button
+                className={`file-link${files.inSync ? '' : ' is-behind'}`}
+                title={
+                  files.inSync
+                    ? messages.linkedToFile(files.linked.name)
+                    : messages.fileHasUnsavedChanges(files.linked.name)
+                }
+                aria-label={
+                  files.inSync
+                    ? messages.linkedToFile(files.linked.name)
+                    : messages.fileHasUnsavedChanges(files.linked.name)
+                }
+                onClick={save}
+              >
+                <FileText size={13} aria-hidden="true" />
+                <span className="file-link-name">{files.linked.name}</span>
+              </button>
+            )}
           </div>
           {active && (
             <div className="view-switch" role="group" aria-label={messages.editorView}>
@@ -762,9 +871,10 @@ export default function App() {
           ref={fileInput}
           type="file"
           accept=".md,.markdown,.txt"
+          multiple
           hidden
           onChange={(event) => {
-            void importFile(event.target.files?.[0]);
+            void files.openEntries(Array.from(event.target.files ?? [], (file) => ({ file })));
             event.target.value = '';
           }}
         />
@@ -912,6 +1022,28 @@ export default function App() {
             </button>
           </div>
         )}
+        {!update && reminder && (
+          <div className="update-banner backup-reminder" role="status">
+            {reminder.never
+              ? messages.backupReminderNever
+              : messages.backupReminderDays(reminder.days)}
+            <button
+              className="text-button"
+              onClick={() => updateBackupState({ snoozedUntil: Date.now() + SNOOZE })}
+            >
+              {messages.later}
+            </button>
+            <button className="export-button" disabled={busy} onClick={() => void backup()}>
+              {messages.backUpNow}
+            </button>
+          </div>
+        )}
+        {dragging && (
+          <div className="drop-overlay" aria-hidden="true">
+            <ArrowUpFromLine size={28} />
+            {messages.dropToOpen}
+          </div>
+        )}
         <div
           className={notice ? 'workspace-notice visible' : 'workspace-notice'}
           role="status"
@@ -920,6 +1052,19 @@ export default function App() {
           {notice?.text}
         </div>
       </main>
+      <StorageDialog
+        open={storageOpen}
+        documentCount={documents.filter((doc) => doc.deletedAt === null).length}
+        lastBackupAt={backupState.lastBackupAt}
+        locale={language}
+        busy={busy || !ready}
+        onBackup={() => void backup()}
+        onRestore={() => {
+          setStorageOpen(false);
+          backupInput.current?.click();
+        }}
+        onClose={() => setStorageOpen(false)}
+      />
       <CommandMenu
         open={menu}
         onClose={() => setMenu(false)}
