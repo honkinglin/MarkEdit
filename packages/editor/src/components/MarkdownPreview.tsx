@@ -10,9 +10,20 @@ import { previewPlugins } from '../lib/markdown';
 import { CodeBlock } from './preview/CodeBlock';
 import { MathFormula } from './preview/MathFormula';
 import { MermaidBlock } from './preview/MermaidBlock';
+import { PreviewImage } from './preview/PreviewImage';
+import type { ResolveImage } from './preview/PreviewImage';
 
-function previewComponents(locale: EditorLocale): Components {
+function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): Components {
   return {
+    img({ node: _node, src, ...props }) {
+      return (
+        <PreviewImage
+          {...props}
+          src={typeof src === 'string' ? src : undefined}
+          resolve={resolveImage}
+        />
+      );
+    },
     pre({ node, children, ...props }) {
       const code = node?.children.find(
         (child) => child.type === 'element' && child.tagName === 'code',
@@ -73,6 +84,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   style,
   headingPrefix,
   onHeadings,
+  resolveImage,
 }: MarkdownPreviewProps) {
   const messages = messagesFor(locale);
   const article = useRef<HTMLElement>(null);
@@ -86,7 +98,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
       ),
     [prefix, locale],
   );
-  const components = useMemo(() => previewComponents(locale), [locale]);
+  const components = useMemo(() => previewComponents(locale, resolveImage), [locale, resolveImage]);
   useEffect(() => {
     if (!onHeadings || !article.current) {
       reported.current = null;

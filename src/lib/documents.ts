@@ -1,5 +1,7 @@
 import { messages } from '../i18n';
 import { initialDraft, isLegacyWelcomeDraft, parseDraft } from './draft';
+import { parseBackupAssets } from './assets';
+import type { BackupAsset } from './assets';
 
 export interface Snapshot {
   id: string;
@@ -213,12 +215,27 @@ export class DocumentRepository {
   }
 }
 
-export function exportBackup(documents: DocumentRecord[]) {
+/** Version 2 adds `assets`: locally stored images referenced by the documents. */
+export function exportBackup(documents: DocumentRecord[], assets: BackupAsset[] = []) {
   return JSON.stringify(
-    { format: 'markedit-backup', version: 1, exportedAt: new Date().toISOString(), documents },
+    {
+      format: 'markedit-backup',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      documents,
+      assets,
+    },
     null,
     2,
   );
+}
+/** Reads the images stored in a backup. Version 1 backups have none. */
+export function parseBackupImages(raw: string): BackupAsset[] {
+  try {
+    return parseBackupAssets((JSON.parse(raw) as { assets?: unknown }).assets);
+  } catch {
+    throw new Error(messages.invalidBackup);
+  }
 }
 export function parseBackup(raw: string): DocumentRecord[] {
   const data: unknown = JSON.parse(raw);
@@ -230,7 +247,7 @@ export function parseBackup(raw: string): DocumentRecord[] {
   if (
     !object(data) ||
     data.format !== 'markedit-backup' ||
-    data.version !== 1 ||
+    (data.version !== 1 && data.version !== 2) ||
     !Array.isArray(data.documents) ||
     data.documents.length > 1000
   )

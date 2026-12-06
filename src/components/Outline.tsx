@@ -9,7 +9,7 @@ export function Outline({
 }) {
   return (
     <nav className="outline" aria-label={messages.documentOutline}>
-      <div className="pane-label">
+      <div className="panel-title">
         <span>{messages.documentOutline}</span>
         <span>{messages.headingCount(headings.length)}</span>
       </div>

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Workspace UI, local images, and exports
+
+- Single-row top bar: inline document title, save indicator, centred view switch, Export and More menus; removed the document heading and pane labels.
+- Draggable, keyboard-operable split divider; outline panel starts collapsed; notices appear as transient toasts.
+- Phones show one pane at a time with a drawer sidebar and a scrollable formatting toolbar.
+- Fixed editor line numbers sitting one line below their text.
+- Formatting shortcuts (⌘/Ctrl B, I, E, Shift X, Shift 7/8/9, Shift .) that toggle markers; new toolbar items for strikethrough, numbered and task lists, and inline code. Block formats apply to every selected line.
+- Pasted and dropped images are stored in IndexedDB as `assets/<id>.<ext>` and shown in the preview; backups (format version 2) include them.
+- Export menu: Markdown, Markdown with images (.zip), standalone HTML, PDF via print, copy as rich text, and copy Markdown.
+- Package: `MarkdownPreview.resolveImage`, new `ToolbarItem` values, and relative paths accepted from `uploadImage`.
+- Read-only share links: the document is deflate-compressed into the URL fragment, opened in a read-only view, and can be saved as a copy. Oversized and damaged links are rejected.
+- Progressive web app: manifest and icons, a build-generated service worker (app shell precache, runtime caching of hashed chunks), an update banner, and an Install app action.
+
 ## 0.1.0 — react-markedit initial package release
 
 - Publishable package name `react-markedit`, English installation/API documentation, and public package metadata.

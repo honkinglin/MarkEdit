@@ -5,10 +5,20 @@ export function MarkdownPreview({
   value,
   onHeadings,
   locale,
+  resolveImage,
 }: {
   value: string;
   onHeadings?: (headings: Heading[]) => void;
   locale?: EditorLocale;
+  resolveImage?: (src: string) => string | undefined | Promise<string | undefined>;
 }) {
-  return <Preview value={value} headingPrefix="" onHeadings={onHeadings} locale={locale} />;
+  return (
+    <Preview
+      value={value}
+      headingPrefix=""
+      onHeadings={onHeadings}
+      locale={locale}
+      resolveImage={resolveImage}
+    />
+  );
 }

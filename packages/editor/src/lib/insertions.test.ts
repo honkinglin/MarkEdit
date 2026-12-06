@@ -17,7 +17,11 @@ describe('Markdown 输入与图片上传接口', () => {
   it('图片文件上传后使用校验过的 URL；失败不生成 Markdown', async () => {
     const file = new File(['test'], '图片.png', { type: 'image/png' });
     const upload = vi.fn().mockResolvedValue('https://example.com/image.png');
-    expect(await imageFromFile(file, upload)).toBe('![图片.png](https://example.com/image.png)');
+    expect(await imageFromFile(file, upload)).toBe('![图片](https://example.com/image.png)');
+    expect(await imageFromFile(file, async () => 'assets/abc123.png')).toBe(
+      '![图片](assets/abc123.png)',
+    );
+    await expect(imageFromFile(file, async () => '../secret.png')).rejects.toThrow();
     expect(upload).toHaveBeenCalledWith(file);
     await expect(imageFromFile(file, async () => 'javascript:alert(1)')).rejects.toThrow();
     await expect(

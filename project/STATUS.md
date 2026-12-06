@@ -28,7 +28,7 @@ The English implementation is committed as `d150427`. The first performance pass
 - The UI supports English and Simplified Chinese; English remains the default and browser language does not select the locale.
 - The editor exposes an image upload callback; the workspace accepts image URLs. A hosted upload service is not included.
 - Accounts, cloud sync, collaboration, AI, rich-text WYSIWYG, and native mobile apps are outside the first release.
-- An offline service worker is not implemented. Local document storage does not guarantee that the application can cold-start offline.
+- A service worker precaches the app shell and caches lazily loaded chunks on first use, so the app cold-starts offline after one online visit. Features first used offline (for example a diagram type never loaded before) still need the network.
 - Emoji shortcuts and nonstandard Markdown dialects are not part of the current core contract.
 
 Next milestone: prepare package publication and a formal release, while tracking long-task improvements as a separate measured workstream. The package name and npm account are confirmed. Account-side trusted-publisher configuration is still separate from local npm login.

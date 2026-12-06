@@ -56,7 +56,7 @@ Run `npm run example:setup` and `npm run example:dev` from the root for an indep
 | `ariaLabel`          | `string` / `'Markdown source'`               | Accessible source input name; use distinct labels for multiple instances.                                                       |
 | `ref`                | `Ref<MarkdownEditorHandle>`                  | Imperative commands described below.                                                                                            |
 
-`ToolbarItem`: `bold`, `italic`, `heading`, `quote`, `list`, `link`, `image`, `code`, `table`.
+`ToolbarItem`: `bold`, `italic`, `strikethrough`, `heading`, `quote`, `list`, `orderedList`, `taskList`, `inlineCode`, `link`, `image`, `code`, `table`. Bold, italic, strikethrough, inline code, quote, and list items also have keyboard shortcuts (⌘/Ctrl B, I, Shift X, E, Shift ., Shift 8/7/9) that toggle the Markdown markers. `uploadImage` may resolve to an http(s) URL or a plain relative path such as `assets/photo.png`.
 
 ### State contract
 
@@ -106,7 +106,7 @@ const headings = getHeadings('# Heading', prefix);
 <MarkdownPreview value="# Heading" headingPrefix={prefix} theme="light" />;
 ```
 
-Required prop: `value: string`. Optional props: `locale`, `theme`, `className`, `style`, `headingPrefix`, and `onHeadings`. By default, each preview generates its own prefix with React `useId`; hosts must keep custom prefixes unique. `getHeadings(value, prefix = '', locale = 'en')` returns `{ id, text, depth, line }[]` without reading the DOM.
+Required prop: `value: string`. Optional props: `locale`, `theme`, `className`, `style`, `headingPrefix`, `onHeadings`, and `resolveImage`. `resolveImage(src)` may return a URL, a promise of one, or `undefined` to keep the source; use it to display locally stored images. Keep the function identity stable. By default, each preview generates its own prefix with React `useId`; hosts must keep custom prefixes unique. `getHeadings(value, prefix = '', locale = 'en')` returns `{ id, text, depth, line }[]` without reading the DOM.
 
 ### Reuse the rendered outline
 

@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { cleanPreview, htmlDocument, richTextHtml } from './exporters';
+import { saveImage } from './assets';
+
+function article(html: string) {
+  const node = document.createElement('article');
+  node.innerHTML = html;
+  return node;
+}
+
+describe('exporters', () => {
+  it('strips editor-only markup and keeps MathML', async () => {
+    const clean = await cleanPreview(
+      article(
+        '<h2 data-source-line="3" data-heading-text="A" id="a">A</h2>' +
+          '<div class="code-block"><div class="code-caption"><span>ts</span><button>Copy code</button></div><pre><code>x</code></pre></div>' +
+          '<span class="katex"><span class="katex-mathml"><math><mi>x</mi><annotation>x</annotation></math></span><span class="katex-html">x</span></span>',
+      ),
+    );
+    expect(clean.querySelector('button')).toBeNull();
+    expect(clean.querySelector('.katex-html')).toBeNull();
+    expect(clean.querySelector('math mi')?.textContent).toBe('x');
+    expect(clean.querySelector('annotation')).toBeNull();
+    expect(clean.querySelector('h2')?.getAttribute('data-source-line')).toBeNull();
+    expect(clean.querySelector('h2')?.id).toBe('a');
+  });
+
+  it('embeds local images and restores remote sources', async () => {
+    const path = await saveImage(new Blob([new Uint8Array([1, 2])], { type: 'image/png' }));
+    const clean = await cleanPreview(
+      article(
+        `<img src="blob:local" data-source="${path}" loading="lazy"><img src="https://example.com/a.png" data-source="https://example.com/a.png">`,
+      ),
+    );
+    const [local, remote] = clean.querySelectorAll('img');
+    expect(local.getAttribute('src')).toBe('data:image/png;base64,AQI=');
+    expect(local.hasAttribute('data-source')).toBe(false);
+    expect(remote.getAttribute('src')).toBe('https://example.com/a.png');
+  });
+
+  it('builds a standalone HTML document with an escaped title', () => {
+    const html = htmlDocument('<p>Hi</p>', 'A <b> & "c"');
+    expect(html).toContain('<title>A &lt;b&gt; &amp; &quot;c&quot;</title>');
+    expect(html).toContain('<article class="markdown-body">');
+  });
+
+  it('inlines styles for rich-text paste', async () => {
+    const html = await richTextHtml(
+      article('<blockquote><p>q</p></blockquote><p><code>c</code></p>'),
+    );
+    expect(html).toMatch(/<blockquote style="[^"]*border-left/);
+    expect(html).toMatch(/<code style="[^"]*background/);
+  });
+});

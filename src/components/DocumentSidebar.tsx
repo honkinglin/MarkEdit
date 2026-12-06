@@ -43,9 +43,6 @@ export function DocumentSidebar({
           <X size={18} />
         </button>
       </div>
-      <div className="workspace-label">
-        {messages.personalWorkspace} <span>{messages.local}</span>
-      </div>
       <div className="library-tabs">
         <button aria-pressed={!trash} onClick={() => setTrash(false)}>
           <BookOpen size={15} />

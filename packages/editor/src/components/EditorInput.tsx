@@ -7,13 +7,62 @@ import { EditorState, Prec, type Extension } from '@codemirror/state';
 import type { ToolbarItem } from '../types';
 import { markdownLanguage, markdownKeymap, pasteURLAsLink } from '@codemirror/lang-markdown';
 import { EditorView, keymap } from '@codemirror/view';
-import { Bold, Italic, Heading2, Quote, List, Link, Code2, Table2, ImagePlus } from 'lucide-react';
+import {
+  Bold,
+  Italic,
+  Strikethrough,
+  Heading2,
+  Quote,
+  List,
+  ListOrdered,
+  ListChecks,
+  Code,
+  Link,
+  Code2,
+  Table2,
+  ImagePlus,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { InsertDialog } from './InsertDialog';
 import type { InsertKind } from './InsertDialog';
 import { imageFromFile } from '../lib/insertions';
+import { applyFormat, orderedListFormat, prefixFormat } from '../lib/formatting';
+import type { Format } from '../lib/formatting';
 import type { UploadImage } from '../lib/insertions';
 
 const noExtensions: Extension[] = [];
+const isApple = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+/** Formats a CodeMirror key such as `Mod-Shift-x` for tooltips. */
+export function shortcutLabel(key: string) {
+  const parts = key
+    .split('-')
+    .map((part) =>
+      part === 'Mod'
+        ? isApple
+          ? '⌘'
+          : 'Ctrl'
+        : part === 'Shift'
+          ? isApple
+            ? '⇧'
+            : 'Shift'
+          : part.toUpperCase(),
+    );
+  return isApple ? parts.join('') : parts.join('+');
+}
+function ariaShortcut(key: string) {
+  return key
+    .split('-')
+    .map((part) =>
+      part === 'Mod'
+        ? isApple
+          ? 'Meta'
+          : 'Control'
+        : part.length === 1
+          ? part.toUpperCase()
+          : part,
+    )
+    .join('+');
+}
 export interface EditorInputHandle {
   focus: () => void;
   getValue: () => string;
@@ -51,49 +100,82 @@ export function EditorInput({
 }) {
   const messages = messagesFor(locale);
   const ariaLabel = ariaLabelProp ?? messages.markdownSource;
-  const formats = [
+  const formats: {
+    id: ToolbarItem;
+    label: string;
+    icon: LucideIcon;
+    key?: string;
+    format: Format;
+  }[] = [
     {
       id: 'bold',
       label: messages.bold,
       icon: Bold,
-      before: '**',
-      after: '**',
-      placeholder: messages.boldText,
+      key: 'Mod-b',
+      format: { kind: 'inline', before: '**', after: '**', placeholder: messages.boldText },
     },
     {
       id: 'italic',
       label: messages.italic,
       icon: Italic,
-      before: '*',
-      after: '*',
-      placeholder: messages.italicText,
+      key: 'Mod-i',
+      format: { kind: 'inline', before: '*', after: '*', placeholder: messages.italicText },
+    },
+    {
+      id: 'strikethrough',
+      label: messages.strikethrough,
+      icon: Strikethrough,
+      key: 'Mod-Shift-x',
+      format: {
+        kind: 'inline',
+        before: '~~',
+        after: '~~',
+        placeholder: messages.strikethroughText,
+      },
     },
     {
       id: 'heading',
       label: messages.heading,
       icon: Heading2,
-      before: '## ',
-      after: '',
-      placeholder: messages.heading,
-      block: true,
+      format: prefixFormat('## ', messages.heading),
     },
     {
       id: 'quote',
       label: messages.quote,
       icon: Quote,
-      before: '> ',
-      after: '',
-      placeholder: messages.quotedText,
-      block: true,
+      key: 'Mod-Shift-.',
+      format: prefixFormat('> ', messages.quotedText),
     },
     {
       id: 'list',
       label: messages.list,
       icon: List,
-      before: '- ',
-      after: '',
-      placeholder: messages.listItem,
-      block: true,
+      key: 'Mod-Shift-8',
+      format: { ...prefixFormat('- ', messages.listItem), pattern: /^[-*+] (?!\[[ xX]\] )/ },
+    },
+    {
+      id: 'orderedList',
+      label: messages.orderedList,
+      icon: ListOrdered,
+      key: 'Mod-Shift-7',
+      format: orderedListFormat(messages.listItem),
+    },
+    {
+      id: 'taskList',
+      label: messages.taskList,
+      icon: ListChecks,
+      key: 'Mod-Shift-9',
+      format: {
+        ...prefixFormat('- [ ] ', messages.taskItem),
+        pattern: /^[-*+] \[[ xX]\] /,
+      },
+    },
+    {
+      id: 'inlineCode',
+      label: messages.inlineCode,
+      icon: Code,
+      key: 'Mod-e',
+      format: { kind: 'inline', before: '`', after: '`', placeholder: messages.inlineCodeText },
     },
   ];
   const dialogs = [
@@ -128,6 +210,28 @@ export function EditorInput({
       // Markdown-only syntax support avoids eagerly loading HTML/CSS/JS parsers.
       markdownLanguage,
       Prec.high(keymap.of(markdownKeymap)),
+      Prec.high(
+        keymap.of(
+          formats.flatMap((item) =>
+            item.key
+              ? [
+                  {
+                    key: item.key,
+                    preventDefault: true,
+                    run: (editor: EditorView) => {
+                      if (locked.current) return true;
+                      editor.dispatch({
+                        ...applyFormat(editor.state, item.format),
+                        userEvent: 'input',
+                      });
+                      return true;
+                    },
+                  },
+                ]
+              : [],
+          ),
+        ),
+      ),
       pasteURLAsLink,
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
@@ -282,13 +386,9 @@ export function EditorInput({
   }
   function format(item: (typeof formats)[number]) {
     const editor = view.current;
-    if (!editor) return;
-    const { from, to } = editor.state.selection.main;
-    const selection = editor.state.sliceDoc(from, to) || item.placeholder;
-    insert(item.before + selection + item.after, item.block, {
-      anchor: from + item.before.length,
-      head: from + item.before.length + selection.length,
-    });
+    if (!editor || disabled) return;
+    editor.dispatch({ ...applyFormat(editor.state, item.format), userEvent: 'input' });
+    editor.focus();
   }
   return (
     <section className="source-pane" aria-label={messages.editingArea}>
@@ -296,17 +396,16 @@ export function EditorInput({
         <div className="format-toolbar" role="group" aria-label={messages.textFormatting}>
           {formats
             .filter(
-              (item) =>
-                toolbar === true ||
-                (Array.isArray(toolbar) && toolbar.includes(item.id as ToolbarItem)),
+              (item) => toolbar === true || (Array.isArray(toolbar) && toolbar.includes(item.id)),
             )
             .map((item) => (
               <button
                 type="button"
-                key={item.label}
+                key={item.id}
                 disabled={disabled}
-                title={item.label}
+                title={item.key ? `${item.label} (${shortcutLabel(item.key)})` : item.label}
                 aria-label={item.label}
+                aria-keyshortcuts={item.key ? ariaShortcut(item.key) : undefined}
                 onClick={() => format(item)}
               >
                 <item.icon size={17} />

@@ -2,24 +2,34 @@ import { activateLocale, getSavedLocale, messages, persistLocale } from './i18n'
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
+  ArchiveRestore,
   ArrowDownToLine,
   ArrowUpFromLine,
   BookOpen,
-  Check,
+  ChevronDown,
+  ClipboardCopy,
   Columns2,
+  Download,
   Command as CommandIcon,
+  DatabaseBackup,
+  FileArchive,
+  FileCode2,
+  FileText,
   Focus,
   History,
   Languages,
   ListTree,
   Moon,
-  PanelLeftClose,
+  MoreHorizontal,
+  PanelLeft,
   PenLine,
   Plus,
-  RotateCcw,
-  Save,
+  Printer,
+  ScrollText,
+  Share2,
   Sun,
   Trash2,
+  Type,
   X,
 } from 'lucide-react';
 import { MarkdownEditor } from './components/MarkdownEditor';
@@ -29,14 +39,31 @@ import { DocumentSidebar } from './components/DocumentSidebar';
 import { CommandMenu } from './components/CommandMenu';
 import type { Command } from './components/CommandMenu';
 import { Outline } from './components/Outline';
+import { HistoryPanel } from './components/HistoryPanel';
+import { ShareDialog } from './components/ShareDialog';
+import { SharedView } from './components/SharedView';
+import type { IncomingShare } from './components/SharedView';
+import { decodeShare, shareData } from './lib/share';
+import { onInstallAvailable, registerServiceWorker } from './lib/pwa';
+import type { InstallPromptEvent } from './lib/pwa';
+import type { SharedDocument } from './lib/share';
+import { MenuButton } from './components/MenuButton';
+import type { MenuEntry } from './components/MenuButton';
+import { MAX_RATIO, MIN_RATIO, PaneSplitter } from './components/PaneSplitter';
 import { usePreviewValue } from './hooks/usePreviewValue';
 import { useScrollSync } from './hooks/useScrollSync';
 import { useWorkspace } from './hooks/useWorkspace';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import { markdownFilename } from './lib/draft';
-import { exportBackup } from './lib/documents';
+import { exportBackup, parseBackup, parseBackupImages } from './lib/documents';
+import { assetPaths, collectAssets, resolveAsset, restoreAssets, saveImage } from './lib/assets';
+// Export code is only needed on demand; keep it out of the initial bundle.
+const loadExporters = () => import('./lib/exporters');
 import type { Heading } from './lib/headings';
 
 type Mode = 'edit' | 'split' | 'preview';
+const NARROW_QUERY = '(max-width: 800px)';
+
 function readPreferences(): { dark: boolean; ratio: number } {
   try {
     const value = JSON.parse(localStorage.getItem('markedit:preferences') ?? '{}');
@@ -44,15 +71,17 @@ function readPreferences(): { dark: boolean; ratio: number } {
       dark: value.dark === true,
       ratio:
         typeof value.ratio === 'number' && Number.isFinite(value.ratio)
-          ? Math.max(30, Math.min(70, value.ratio))
+          ? Math.max(MIN_RATIO, Math.min(MAX_RATIO, value.ratio))
           : 50,
     };
   } catch {
     return { dark: false, ratio: 50 };
   }
 }
-function downloadText(name: string, content: string, type = 'text/markdown;charset=utf-8') {
-  const url = URL.createObjectURL(new Blob([content], { type }));
+function downloadText(name: string, content: string | Blob, type = 'text/markdown;charset=utf-8') {
+  const url = URL.createObjectURL(
+    content instanceof Blob ? content : new Blob([content], { type }),
+  );
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
@@ -67,24 +96,34 @@ export default function App() {
   const [preferences] = useState(readPreferences);
   const [dark, setDark] = useState(preferences.dark);
   const [ratio, setRatio] = useState(preferences.ratio);
-  const [mode, setMode] = useState<Mode>('split');
-  const [sidebar, setSidebar] = useState(() => window.matchMedia('(min-width: 801px)').matches);
-  const [focus, setFocus] = useState(false);
-  const [panel, setPanel] = useState<'outline' | 'history' | null>(() =>
-    window.matchMedia('(min-width: 1201px)').matches ? 'outline' : null,
+  const narrow = useMediaQuery(NARROW_QUERY);
+  const [mode, setMode] = useState<Mode>(() =>
+    window.matchMedia(NARROW_QUERY).matches ? 'edit' : 'split',
   );
+  // Split view is unusable on phones, so narrow screens show one pane at a time.
+  const view: Mode = narrow && mode === 'split' ? 'edit' : mode;
+  const [sidebar, setSidebar] = useState(() => !window.matchMedia(NARROW_QUERY).matches);
+  const [focus, setFocus] = useState(false);
+  const [panel, setPanel] = useState<'outline' | 'history' | null>(null);
   const [menu, setMenu] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [sharing, setSharing] = useState(false);
+  const [update, setUpdate] = useState<(() => void) | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+  const [incoming, setIncoming] = useState<IncomingShare | null>(() =>
+    shareData() ? { status: 'loading' } : null,
+  );
+  const [notice, setNotice] = useState<{ text: string; key: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const backupInput = useRef<HTMLInputElement>(null);
   const editor = useRef<MarkdownEditorHandle>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const previewContainer = useRef<HTMLDivElement>(null);
   const [syncScroll, setSyncScroll] = useState(true);
   const preview = usePreviewValue(active?.content ?? '', active?.id);
   const { onEditorScroll, onPreviewScroll } = useScrollSync(
     editor,
     previewContainer,
-    syncScroll && mode === 'split',
+    syncScroll && view === 'split',
     preview,
     active?.id,
   );
@@ -99,7 +138,64 @@ export default function App() {
     [preview],
   );
   const headings = outline.content === preview ? outline.headings : [];
+  // Exports read the rendered preview, so they wait until it reflects the latest edit.
+  const committedPreview = useRef(preview);
+  const latestContent = useRef(active?.content ?? '');
+  latestContent.current = active?.content ?? '';
+  useEffect(() => {
+    committedPreview.current = preview;
+  }, [preview]);
+  const notify = useCallback((text: string) => setNotice({ text, key: Date.now() }), []);
 
+  useEffect(() => {
+    registerServiceWorker((activate) => setUpdate(() => activate));
+    return onInstallAvailable(setInstallPrompt);
+  }, []);
+  function applyUpdate() {
+    // Save first: activating the new version reloads every open tab.
+    void workspace
+      .flush()
+      .catch(() => undefined)
+      .then(() => update?.());
+  }
+  function install() {
+    if (!installPrompt) return;
+    void installPrompt.prompt().then(() => setInstallPrompt(null));
+  }
+
+  // Share links open a read-only view, whether the app was just loaded or already open.
+  useEffect(() => {
+    let current = 0;
+    const read = () => {
+      const data = shareData();
+      const request = ++current;
+      if (!data) {
+        setIncoming(null);
+        return;
+      }
+      setIncoming({ status: 'loading' });
+      void decodeShare(data)
+        .then((document) => request === current && setIncoming({ status: 'ready', document }))
+        .catch(() => request === current && setIncoming({ status: 'error' }));
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const closeShared = useCallback(() => {
+    // Drop the fragment without adding a history entry, so Back does not reopen it.
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    setIncoming(null);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 3200);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    if (narrow) setSidebar(false);
+  }, [narrow]);
   useEffect(() => {
     try {
       localStorage.setItem('markedit:preferences', JSON.stringify({ dark, ratio }));
@@ -116,6 +212,13 @@ export default function App() {
     setLanguage(next);
   }
   const flush = workspace.flush;
+  const save = useCallback(
+    () =>
+      void flush()
+        .then(() => notify(messages.documentSaved))
+        .catch(() => undefined),
+    [flush, notify],
+  );
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
       if (event.isComposing) return;
@@ -125,36 +228,125 @@ export default function App() {
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        void flush()
-          .then(() => setNotice(messages.documentSaved))
-          .catch(() => undefined);
+        save();
       }
       if (event.key === 'Escape') setFocus(false);
     };
     window.addEventListener('keydown', shortcuts);
     return () => window.removeEventListener('keydown', shortcuts);
-  }, [flush]);
+  }, [save]);
 
   async function run(promise: Promise<boolean>, message: string) {
-    if (await promise) setNotice(message);
+    if (await promise) notify(message);
   }
   function create() {
+    if (narrow) setSidebar(false);
     void run(workspace.create(), messages.documentCreated);
   }
   function download() {
     if (!active) return;
     downloadText(markdownFilename(active.name), active.content);
-    setNotice(messages.markdownExported);
+    notify(messages.markdownExported);
   }
+  const hasLocalImages = !!active && assetPaths(active.content).length > 0;
+  const baseName = active ? markdownFilename(active.name).replace(/\.md$/i, '') : '';
+  async function renderedArticle() {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const deadline = Date.now() + 4000;
+    while (committedPreview.current !== latestContent.current && Date.now() < deadline)
+      await frame();
+    const article = () => previewContainer.current?.querySelector<HTMLElement>('.markdown-body');
+    // Formulas and diagrams render asynchronously; give them a moment to finish.
+    while (article()?.querySelector('.formula-loading, .diagram-loading') && Date.now() < deadline)
+      await frame();
+    const result = article();
+    if (!result) throw new Error('Preview unavailable');
+    return result;
+  }
+  async function exportWith(task: () => Promise<string | void>) {
+    try {
+      const message = await task();
+      if (message) notify(message);
+    } catch {
+      workspace.setError(messages.exportFailed);
+    }
+  }
+  const exportZip = () =>
+    exportWith(async () => {
+      if (!active) return;
+      downloadText(
+        `${baseName}.zip`,
+        await (await loadExporters()).markdownArchive(`${baseName}.md`, active.content),
+      );
+      return messages.zipExported;
+    });
+  const exportHtmlFile = () =>
+    exportWith(async () => {
+      if (!active) return;
+      downloadText(
+        `${baseName}.html`,
+        await (await loadExporters()).exportHtml(await renderedArticle(), baseName),
+        'text/html;charset=utf-8',
+      );
+      return messages.htmlExported;
+    });
+  const exportPdf = () =>
+    exportWith(async () => {
+      if (!active) return;
+      const { exportHtml, printHtml } = await loadExporters();
+      await printHtml(await exportHtml(await renderedArticle(), baseName), baseName);
+    });
+  const copyRichText = () =>
+    exportWith(async () => {
+      if (!active) return;
+      try {
+        const { copyHtml, richTextHtml } = await loadExporters();
+        await copyHtml(await richTextHtml(await renderedArticle()), active.content);
+      } catch {
+        return messages.copyFailed;
+      }
+      return messages.richTextCopied;
+    });
+  const copyMarkdown = () =>
+    exportWith(async () => {
+      if (!active) return;
+      try {
+        await navigator.clipboard.writeText(active.content);
+      } catch {
+        return messages.copyFailed;
+      }
+      return messages.markdownCopied;
+    });
+  const exportItems: MenuEntry[] = [
+    { label: messages.markdownFile, icon: FileText, run: download },
+    ...(hasLocalImages
+      ? ([
+          { label: messages.markdownWithImages, icon: FileArchive, run: () => void exportZip() },
+        ] satisfies MenuEntry[])
+      : []),
+    { label: messages.htmlFile, icon: FileCode2, run: () => void exportHtmlFile() },
+    { label: messages.pdfFile, icon: Printer, run: () => void exportPdf() },
+    'separator',
+    { label: messages.copyAsRichText, icon: Type, run: () => void copyRichText() },
+    { label: messages.copyMarkdown, icon: ClipboardCopy, run: () => void copyMarkdown() },
+  ];
   async function backup() {
     try {
       const records = await workspace.exportAll();
       downloadText(
         `markedit-backup-${new Date().toISOString().slice(0, 10)}.json`,
-        exportBackup(records),
+        exportBackup(
+          records,
+          await collectAssets(
+            records.flatMap((record) => [
+              record.content,
+              ...record.snapshots.map((snapshot) => snapshot.content),
+            ]),
+          ),
+        ),
         'application/json;charset=utf-8',
       );
-      setNotice(messages.backupComplete(records.length));
+      notify(messages.backupComplete(records.length));
     } catch {
       /* The workspace displays persistence errors. */
     }
@@ -167,14 +359,28 @@ export default function App() {
       );
       return;
     }
-    if (file.size > (isBackup ? 20 : 1) * 1024 * 1024) {
+    if (file.size > (isBackup ? 50 : 1) * 1024 * 1024) {
       workspace.setError(
-        isBackup ? messages.backupsMustBe20MBOrSmaller : messages.markdownFilesMustBe1MBOr,
+        isBackup ? messages.backupsMustBe50MBOrSmaller : messages.markdownFilesMustBe1MBOr,
       );
       return;
     }
     try {
       const content = await file.text();
+      if (isBackup) {
+        // Validate everything before writing images, so a bad backup changes nothing.
+        try {
+          parseBackup(content);
+          await restoreAssets(parseBackupImages(content));
+        } catch (error) {
+          workspace.setError(
+            error instanceof Error && !(error instanceof SyntaxError)
+              ? error.message
+              : messages.invalidBackup,
+          );
+          return;
+        }
+      }
       await run(
         isBackup ? workspace.importBackup(content) : workspace.create({ name: file.name, content }),
         isBackup ? messages.backupImported : messages.importedAsANewDocument,
@@ -184,10 +390,15 @@ export default function App() {
     }
   }
   function jump(heading: Heading) {
-    if (mode !== 'preview') editor.current?.jumpToLine(heading.line);
+    if (view !== 'preview') editor.current?.jumpToLine(heading.line);
     const target = previewContainer.current?.querySelector<HTMLElement>(`[id="${heading.id}"]`);
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
+  const togglePanel = (next: 'outline' | 'history') =>
+    setPanel((current) => (current === next ? null : next));
+  const trash = () => void run(workspace.remove(), messages.documentTrashed);
+  const checkpoint = () => void run(workspace.checkpoint(), messages.versionSnapshotSaved);
+
   const commands: Command[] = [
     {
       label: syncScroll ? messages.disableScrollSync : messages.enableScrollSync,
@@ -197,10 +408,7 @@ export default function App() {
     {
       label: messages.saveCurrentDocument,
       shortcut: '⌘/Ctrl S',
-      run: () =>
-        void flush()
-          .then(() => setNotice(messages.documentSaved))
-          .catch(() => undefined),
+      run: save,
       disabled: !active || busy,
     },
     {
@@ -209,6 +417,14 @@ export default function App() {
       disabled: !ready || busy,
     },
     { label: messages.exportCurrentMarkdown, run: download, disabled: !active },
+    ...(hasLocalImages
+      ? [{ label: messages.exportMarkdownWithImages, run: () => void exportZip() }]
+      : []),
+    { label: messages.exportAsHtml, run: () => void exportHtmlFile(), disabled: !active },
+    { label: messages.exportAsPdf, run: () => void exportPdf(), disabled: !active },
+    { label: messages.copyAsRichText, run: () => void copyRichText(), disabled: !active },
+    { label: messages.copyMarkdown, run: () => void copyMarkdown(), disabled: !active },
+    { label: messages.shareReadOnlyLink, run: () => setSharing(true), disabled: !active },
     {
       label: messages.backUpAllDocumentsAndHistory,
       run: () => void backup(),
@@ -219,11 +435,7 @@ export default function App() {
       run: () => backupInput.current?.click(),
       disabled: !ready || busy,
     },
-    {
-      label: messages.saveVersionSnapshot,
-      run: () => void run(workspace.checkpoint(), messages.versionSnapshotSaved),
-      disabled: !active || busy,
-    },
+    { label: messages.saveVersionSnapshot, run: checkpoint, disabled: !active || busy },
     { label: messages.viewVersionHistory, run: () => setPanel('history'), disabled: !active },
     { label: messages.viewDocumentOutline, run: () => setPanel('outline') },
     {
@@ -236,70 +448,261 @@ export default function App() {
       run: () => setDark((value) => !value),
     },
   ];
+
+  const themeLabel = dark ? messages.switchToLightTheme : messages.switchToDarkTheme;
+  const languageLabel = language === 'en' ? messages.switchToChinese : messages.switchToEnglish;
+  // On narrow screens the toolbar collapses into this menu.
+  const moreItems: MenuEntry[] = [
+    ...(narrow
+      ? ([
+          {
+            label: messages.documentOutline,
+            icon: ListTree,
+            checked: panel === 'outline',
+            disabled: !active,
+            run: () => togglePanel('outline'),
+          },
+          {
+            label: messages.versionHistory,
+            icon: History,
+            checked: panel === 'history',
+            disabled: !active,
+            run: () => togglePanel('history'),
+          },
+          {
+            label: focus ? messages.exitFocusMode : messages.enterFocusMode,
+            icon: Focus,
+            disabled: !active,
+            run: () => setFocus((value) => !value),
+          },
+          { label: themeLabel, icon: dark ? Sun : Moon, run: () => setDark((value) => !value) },
+          { label: messages.openCommandMenu, icon: CommandIcon, run: () => setMenu(true) },
+          'separator',
+        ] satisfies MenuEntry[])
+      : []),
+    {
+      label: messages.importMarkdown,
+      icon: ArrowUpFromLine,
+      disabled: !ready || busy,
+      run: () => fileInput.current?.click(),
+    },
+    {
+      label: messages.backUpAllDocumentsAndHistory,
+      icon: DatabaseBackup,
+      disabled: !ready || busy,
+      run: () => void backup(),
+    },
+    {
+      label: messages.importWorkspaceBackup,
+      icon: ArchiveRestore,
+      disabled: !ready || busy,
+      run: () => backupInput.current?.click(),
+    },
+    'separator',
+    ...(narrow
+      ? []
+      : ([
+          {
+            label: messages.scrollSync,
+            icon: ScrollText,
+            checked: syncScroll,
+            run: () => setSyncScroll((value) => !value),
+          },
+        ] satisfies MenuEntry[])),
+    ...(installPrompt
+      ? ([{ label: messages.installApp, icon: Download, run: install }] satisfies MenuEntry[])
+      : []),
+    {
+      label: language === 'en' ? '中文' : 'English',
+      ariaLabel: languageLabel,
+      icon: Languages,
+      run: toggleLanguage,
+    },
+    'separator',
+    {
+      label: messages.moveToTrash,
+      icon: Trash2,
+      danger: true,
+      disabled: !active || busy,
+      run: trash,
+    },
+  ];
+  const statusText =
+    status === 'saved'
+      ? messages.allChangesSavedLocally
+      : status === 'saving'
+        ? messages.saving
+        : status === 'error'
+          ? messages.savingPaused
+          : status === 'loading'
+            ? messages.openingYourLibrary
+            : messages.waitingToSave;
+  const views: { id: Mode; label: string; icon: typeof PenLine }[] = [
+    { id: 'edit', label: messages.edit, icon: PenLine },
+    ...(narrow ? [] : [{ id: 'split' as const, label: messages.split, icon: Columns2 }]),
+    { id: 'preview', label: messages.preview, icon: BookOpen },
+  ];
+
   return (
     <div className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
       {sidebar && !focus && (
-        <DocumentSidebar
-          documents={documents}
-          active={active}
-          busy={busy || !ready}
-          onSelect={(id) => void run(workspace.switchDocument(id), messages.documentSwitched)}
-          onCreate={create}
-          onRestore={(doc) => void run(workspace.restore(doc), messages.documentRestored)}
-          onClose={() => setSidebar(false)}
-        />
+        <>
+          {narrow && (
+            <div
+              className="sidebar-backdrop"
+              aria-hidden="true"
+              onClick={() => setSidebar(false)}
+            />
+          )}
+          <DocumentSidebar
+            documents={documents}
+            active={active}
+            busy={busy || !ready}
+            onSelect={(id) => {
+              if (narrow) setSidebar(false);
+              void run(workspace.switchDocument(id), messages.documentSwitched);
+            }}
+            onCreate={create}
+            onRestore={(doc) => void run(workspace.restore(doc), messages.documentRestored)}
+            onClose={() => setSidebar(false)}
+          />
+        </>
       )}
       <main className="workspace">
         <header className="topbar">
-          <div className="breadcrumbs">
+          <div className="topbar-start">
             <button
               className="icon-button"
               aria-label={sidebar ? messages.collapseSidebar : messages.expandSidebar}
+              title={sidebar ? messages.collapseSidebar : messages.expandSidebar}
+              aria-expanded={sidebar}
               onClick={() => setSidebar((value) => !value)}
             >
-              <PanelLeftClose size={18} />
+              <PanelLeft size={18} />
             </button>
-            <span>{messages.myDocuments}</span>
-            <span className="slash">/</span>
-            <strong>{active?.name || messages.writingSpace}</strong>
+            {active ? (
+              <span className="title-field" data-value={active.name || messages.untitledMd}>
+                <input
+                  aria-label={messages.documentName}
+                  value={active.name}
+                  placeholder={messages.untitledMd}
+                  disabled={busy}
+                  spellCheck={false}
+                  onChange={(event) => workspace.edit({ name: event.target.value })}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') editor.current?.focus();
+                  }}
+                  maxLength={120}
+                />
+              </span>
+            ) : (
+              <strong className="title-placeholder">{messages.writingSpace}</strong>
+            )}
+            <span
+              className={`save-state is-${status}`}
+              role="status"
+              title={statusText}
+              hidden={!active}
+            >
+              <span className="status-dot" aria-hidden="true" />
+              <span className={status === 'saved' ? 'sr-only' : 'save-text'}>{statusText}</span>
+            </span>
           </div>
-          <div className="header-actions">
+          {active && (
+            <div className="view-switch" role="group" aria-label={messages.editorView}>
+              {views.map((item) => (
+                <button
+                  key={item.id}
+                  aria-pressed={view === item.id}
+                  aria-label={item.label}
+                  title={item.label}
+                  onClick={() => setMode(item.id)}
+                >
+                  <item.icon size={15} />
+                  <span className="view-label">{item.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="topbar-end">
+            {!narrow && (
+              <>
+                <button
+                  className="icon-button"
+                  aria-label={messages.documentOutline}
+                  title={messages.documentOutline}
+                  aria-pressed={panel === 'outline'}
+                  disabled={!active}
+                  onClick={() => togglePanel('outline')}
+                >
+                  <ListTree size={17} />
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label={messages.versionHistory}
+                  title={messages.versionHistory}
+                  aria-pressed={panel === 'history'}
+                  disabled={!active}
+                  onClick={() => togglePanel('history')}
+                >
+                  <History size={17} />
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label={focus ? messages.exitFocusMode : messages.enterFocusMode}
+                  title={`${focus ? messages.exitFocusMode : messages.enterFocusMode} · Esc`}
+                  aria-pressed={focus}
+                  disabled={!active}
+                  onClick={() => setFocus(!focus)}
+                >
+                  <Focus size={17} />
+                </button>
+                <span className="topbar-divider" aria-hidden="true" />
+                <button
+                  className="icon-button"
+                  aria-label={themeLabel}
+                  title={themeLabel}
+                  onClick={() => setDark(!dark)}
+                >
+                  {dark ? <Sun size={17} /> : <Moon size={17} />}
+                </button>
+                <button
+                  className="icon-button"
+                  title={messages.commandMenuCtrlK}
+                  aria-label={messages.openCommandMenu}
+                  onClick={() => setMenu(true)}
+                >
+                  <CommandIcon size={17} />
+                </button>
+              </>
+            )}
             <button
               className="icon-button"
-              title={messages.commandMenuCtrlK}
-              aria-label={messages.openCommandMenu}
-              onClick={() => setMenu(true)}
+              aria-label={messages.shareReadOnlyLink}
+              title={messages.shareReadOnlyLink}
+              disabled={!active}
+              onClick={() => setSharing(true)}
             >
-              <CommandIcon size={18} />
+              <Share2 size={17} />
             </button>
-            <button
-              className="icon-button"
-              aria-label={dark ? messages.switchToLightTheme : messages.switchToDarkTheme}
-              onClick={() => setDark(!dark)}
-            >
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <button
-              className="text-button"
-              aria-label={language === 'en' ? messages.switchToChinese : messages.switchToEnglish}
-              title={language === 'en' ? messages.switchToChinese : messages.switchToEnglish}
-              onClick={toggleLanguage}
-            >
-              <Languages size={16} />
-              {language === 'en' ? '中文' : 'English'}
-            </button>
-            <button
-              className="text-button"
-              disabled={!ready || busy}
-              onClick={() => fileInput.current?.click()}
-            >
-              <ArrowUpFromLine size={16} />
-              {messages.import}
-            </button>
-            <button className="export-button" disabled={!active} onClick={download}>
-              <ArrowDownToLine size={16} />
-              {messages.exportMarkdown}
-            </button>
+            <MenuButton
+              label={messages.export}
+              className="export-button"
+              disabled={!active}
+              icon={
+                <>
+                  <ArrowDownToLine size={15} />
+                  <span className="export-label">{messages.export}</span>
+                  <ChevronDown className="export-label" size={13} />
+                </>
+              }
+              items={exportItems}
+            />
+            <MenuButton
+              label={messages.moreActions}
+              icon={<MoreHorizontal size={18} />}
+              items={moreItems}
+            />
           </div>
         </header>
         <input
@@ -355,114 +758,18 @@ export default function App() {
         )}
         {active ? (
           <>
-            <div className="document-heading">
-              <div>
-                <div className="eyebrow">{messages.yourSpaceToThink}</div>
-                <label className="title-label">
-                  <input
-                    aria-label={messages.documentName}
-                    value={active.name}
-                    disabled={busy}
-                    onChange={(event) => workspace.edit({ name: event.target.value })}
-                    maxLength={120}
-                  />
-                </label>
-                <div className="save-label" role="status">
-                  <span className={status === 'saved' ? 'status-dot' : 'status-dot pending'} />
-                  {status === 'saved'
-                    ? messages.allChangesSavedLocally
-                    : status === 'saving'
-                      ? messages.saving
-                      : status === 'error'
-                        ? messages.savingPaused
-                        : messages.waitingToSave}
-                  <span className="meta-separator">·</span> {messages.markdownDocument}
-                </div>
-              </div>
-              <div className="document-controls">
-                <button
-                  className="icon-button"
-                  aria-label={messages.moveToTrash}
-                  title={messages.moveToTrashYouCanRestoreIt}
-                  disabled={busy}
-                  onClick={() => void run(workspace.remove(), messages.documentTrashed)}
-                >
-                  <Trash2 size={16} />
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label={focus ? messages.exitFocusMode : messages.enterFocusMode}
-                  aria-pressed={focus}
-                  onClick={() => setFocus(!focus)}
-                >
-                  <Focus size={17} />
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label={messages.documentOutline}
-                  aria-pressed={panel === 'outline'}
-                  onClick={() => setPanel(panel === 'outline' ? null : 'outline')}
-                >
-                  <ListTree size={17} />
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label={messages.versionHistory}
-                  aria-pressed={panel === 'history'}
-                  onClick={() => setPanel(panel === 'history' ? null : 'history')}
-                >
-                  <History size={17} />
-                </button>
-                <div className="view-switch" role="group" aria-label={messages.editorView}>
-                  {(
-                    [
-                      { id: 'edit', label: messages.edit, icon: PenLine },
-                      { id: 'split', label: messages.split, icon: Columns2 },
-                      { id: 'preview', label: messages.preview, icon: BookOpen },
-                    ] as const
-                  ).map((item) => (
-                    <button
-                      key={item.id}
-                      aria-pressed={mode === item.id}
-                      onClick={() => setMode(item.id)}
-                    >
-                      <item.icon size={15} />
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
             <div className="writing-area">
               <div
-                className={`editor-shell mode-${mode}`}
+                ref={shell}
+                className={`editor-shell mode-${view}`}
                 style={{ '--editor-width': `${ratio}%` } as CSSProperties}
               >
-                <div className="editor-column" hidden={mode === 'preview'}>
-                  <div className="pane-label">
-                    <span>
-                      <PenLine size={13} />
-                      {messages.editor}
-                    </span>
-                    {mode === 'split' && (
-                      <label className="split-control">
-                        {messages.split}{' '}
-                        <input
-                          aria-label={messages.editorWidth}
-                          type="range"
-                          min="30"
-                          max="70"
-                          value={ratio}
-                          onChange={(event) => setRatio(Number(event.target.value))}
-                        />
-                        <span>{ratio}%</span>
-                      </label>
-                    )}
-                  </div>
+                <div className="editor-column" hidden={view === 'preview'}>
                   <MarkdownEditor
                     key={active.id}
                     ref={editor}
                     onScrollLine={onEditorScroll}
+                    uploadImage={saveImage}
                     value={active.content}
                     onChange={(content) => workspace.edit({ content })}
                     dark={dark}
@@ -470,33 +777,20 @@ export default function App() {
                     locale={language}
                   />
                 </div>
+                {view === 'split' && (
+                  <PaneSplitter container={shell} ratio={ratio} onChange={setRatio} />
+                )}
                 <section
                   className="preview-column"
-                  hidden={mode === 'edit'}
+                  hidden={view === 'edit'}
                   aria-label={messages.previewArea}
                 >
-                  <div className="pane-label">
-                    <span>
-                      <BookOpen size={13} />
-                      {messages.livePreview}
-                    </span>
-                    <button
-                      className="sync-toggle"
-                      aria-pressed={syncScroll}
-                      onClick={() => setSyncScroll((value) => !value)}
-                      title={messages.syncScrollingBySourceLinePosition}
-                    >
-                      {messages.scrollSync} {syncScroll ? messages.on : messages.off}
-                    </button>
-                    <span className="live-label">
-                      <span /> {messages.live}
-                    </span>
-                  </div>
                   <div className="preview-scroll" ref={previewContainer} onScroll={onPreviewScroll}>
                     <MarkdownPreview
                       value={preview}
                       onHeadings={receiveHeadings}
                       locale={language}
+                      resolveImage={resolveAsset}
                     />
                   </div>
                 </section>
@@ -513,64 +807,26 @@ export default function App() {
                   {panel === 'outline' ? (
                     <Outline headings={headings} onJump={jump} />
                   ) : (
-                    <section className="history-panel" aria-label={messages.versionHistory}>
-                      <div className="pane-label">
-                        <span>{messages.versionHistory}</span>
-                      </div>
-                      <button
-                        className="snapshot-button"
-                        disabled={busy}
-                        onClick={() =>
-                          void run(workspace.checkpoint(), messages.versionSnapshotSaved)
-                        }
-                      >
-                        <Save size={15} />
-                        {messages.saveSnapshot}
-                      </button>
-                      <p className="empty-hint">{messages.snapshotPolicy}</p>
-                      <div className="version-list">
-                        {[...active.snapshots].reverse().map((snapshot) => (
-                          <div className="version-entry" key={snapshot.id}>
-                            <strong>{snapshot.name || messages.untitledMd}</strong>
-                            <time>
-                              {new Date(snapshot.createdAt).toLocaleString(
-                                language === 'zh' ? 'zh-CN' : 'en',
-                              )}
-                            </time>
-                            <span>{messages.characterCount(snapshot.content.length)}</span>
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                void run(
-                                  workspace.restoreVersion(snapshot.id),
-                                  messages.versionRestored,
-                                )
-                              }
-                            >
-                              <RotateCcw size={13} />
-                              {messages.restoreThisVersion}
-                            </button>
-                          </div>
-                        ))}
-                        {!active.snapshots.length && (
-                          <p className="empty-hint">{messages.noVersionsYet}</p>
-                        )}
-                      </div>
-                    </section>
+                    <HistoryPanel
+                      document={active}
+                      busy={busy}
+                      dateLocale={language === 'zh' ? 'zh-CN' : 'en'}
+                      onCheckpoint={checkpoint}
+                      onRestore={(id) =>
+                        void run(workspace.restoreVersion(id), messages.versionRestored)
+                      }
+                    />
                   )}
                 </aside>
               )}
             </div>
             <footer className="statusbar">
               <span>
-                {messages.characterCount(Array.from(active.content.replace(/\s/g, '')).length)}{' '}
+                {messages.characterCount(Array.from(active.content.replace(/\s/g, '')).length)}
                 <span className="meta-separator">·</span>
                 {messages.lineCount(active.content.split('\n').length)}
               </span>
               <span className="keyboard-hint">{messages.ctrlKCommands}</span>
-              <span>
-                <Check size={13} /> UTF-8
-              </span>
             </footer>
           </>
         ) : (
@@ -592,11 +848,49 @@ export default function App() {
             </button>
           </div>
         )}
-        <div className="workspace-notice" role="status" aria-live="polite">
-          {notice}
+        {update && (
+          <div className="update-banner" role="status">
+            {messages.newVersionAvailable}
+            <button className="text-button" onClick={() => setUpdate(null)}>
+              {messages.later}
+            </button>
+            <button className="export-button" onClick={applyUpdate}>
+              {messages.reloadToUpdate}
+            </button>
+          </div>
+        )}
+        <div
+          className={notice ? 'workspace-notice visible' : 'workspace-notice'}
+          role="status"
+          aria-live="polite"
+        >
+          {notice?.text}
         </div>
       </main>
       <CommandMenu open={menu} onClose={() => setMenu(false)} commands={commands} />
+      {active && (
+        <ShareDialog
+          open={sharing}
+          name={active.name}
+          content={active.content}
+          onClose={() => setSharing(false)}
+        />
+      )}
+      {incoming && (
+        <SharedView
+          share={incoming}
+          locale={language}
+          busy={busy || !ready}
+          onSave={(document: SharedDocument) =>
+            void workspace.create(document).then((created) => {
+              if (!created) return;
+              closeShared();
+              notify(messages.sharedCopySaved);
+            })
+          }
+          onClose={closeShared}
+        />
+      )}
     </div>
   );
 }

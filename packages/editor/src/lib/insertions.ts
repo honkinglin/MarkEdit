@@ -6,17 +6,24 @@ export function safeUrl(value: string, locale: EditorLocale = 'en'): string {
     throw new Error(messagesFor(locale).enterAnHttpOrHttpsURL);
   return url.href.replace(/\(/g, '%28').replace(/\)/g, '%29');
 }
+/** Accepts http(s) URLs, plus plain relative paths returned by a host upload callback. */
+export function safeImageSource(value: string, locale: EditorLocale = 'en'): string {
+  const path = value.trim();
+  if (/^(?:\.\/)?[\w-]+(?:\/[\w-]+)*\.[\w]+$/.test(path)) return path;
+  return safeUrl(path, locale);
+}
 export function linkMarkdown(
   label: string,
   url: string,
   image = false,
   locale: EditorLocale = 'en',
+  relative = false,
 ) {
   const messages = messagesFor(locale);
   const text = (label || (image ? messages.imageDescription : messages.linkText))
     .replace(/([\\\[\]])/g, '\\$1')
     .replace(/\r?\n/g, ' ');
-  return `${image ? '!' : ''}[${text}](${safeUrl(url, locale)})`;
+  return `${image ? '!' : ''}[${text}](${relative ? safeImageSource(url, locale) : safeUrl(url, locale)})`;
 }
 export function tableMarkdown(rows: number, columns: number, locale: EditorLocale = 'en') {
   const messages = messagesFor(locale);
@@ -49,5 +56,6 @@ export async function imageFromFile(file: File, upload: UploadImage, locale: Edi
   if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type))
     throw new Error(messages.supportedImageFormats);
   if (file.size > 5 * 1024 * 1024) throw new Error(messages.imagesMustBe5MBOrSmaller);
-  return linkMarkdown(file.name, await upload(file), true, locale);
+  const label = file.name.replace(/\.[^.]+$/, '');
+  return linkMarkdown(label, await upload(file), true, locale, true);
 }

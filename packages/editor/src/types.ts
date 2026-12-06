@@ -6,7 +6,19 @@ import type { EditorLocale } from './i18n';
 export type EditorTheme = 'light' | 'dark';
 export type EditorMode = 'edit' | 'split' | 'preview';
 export type ToolbarItem =
-  'bold' | 'italic' | 'heading' | 'quote' | 'list' | 'link' | 'image' | 'code' | 'table';
+  | 'bold'
+  | 'italic'
+  | 'strikethrough'
+  | 'heading'
+  | 'quote'
+  | 'list'
+  | 'orderedList'
+  | 'taskList'
+  | 'inlineCode'
+  | 'link'
+  | 'image'
+  | 'code'
+  | 'table';
 export interface MarkdownEditorHandle {
   focus(): void;
   getValue(): string;
@@ -45,4 +57,9 @@ export interface MarkdownPreviewProps {
   headingPrefix?: string;
   /** Receives headings from the committed preview without parsing Markdown again. */
   onHeadings?: (headings: Heading[]) => void;
+  /**
+   * Maps an image source to a displayable URL, for example a locally stored image path to a blob URL.
+   * Return undefined to keep the original source. Keep the function stable to avoid re-rendering.
+   */
+  resolveImage?: (src: string) => string | undefined | Promise<string | undefined>;
 }

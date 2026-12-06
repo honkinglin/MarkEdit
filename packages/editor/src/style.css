@@ -302,9 +302,6 @@
   padding-top: 17px !important;
   padding-bottom: 60px !important;
 }
-.markedit .code-area .cm-gutters {
-  padding-top: 17px;
-}
 .markedit .formula-block {
   display: block;
   overflow-x: auto;

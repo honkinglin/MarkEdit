@@ -23,20 +23,24 @@ The same editing capabilities are available as standalone React editor and previ
 
 ## Built for thoughtful writing
 
-| Capability               | What you get                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| **Focused editing**      | CodeMirror 6, formatting tools, search and replace, undo and redo, and edit, split, preview, and focus modes. |
-| **Rich expression**      | GFM tables and task lists, KaTeX formulas, Mermaid diagrams, and on-demand syntax highlighting.               |
-| **Organized documents**  | Multiple documents, search, autosave, trash, version snapshots, and cross-tab synchronization.                |
-| **Long-form navigation** | A heading outline, unique anchors, source and preview navigation, and synchronized scrolling.                 |
-| **Portable content**     | Markdown import and export, workspace backups, and restoration as independent copies.                         |
-| **Everyday comfort**     | A command menu, keyboard shortcuts, light and dark themes, adjustable panes, and responsive layouts.          |
+| Capability               | What you get                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| **Focused editing**      | CodeMirror 6, formatting tools and shortcuts, search and replace, undo and redo, and edit, split, preview, and focus modes. |
+| **Rich expression**      | GFM tables and task lists, KaTeX formulas, Mermaid diagrams, and on-demand syntax highlighting.                             |
+| **Organized documents**  | Multiple documents, search, autosave, trash, version snapshots, and cross-tab synchronization.                              |
+| **Long-form navigation** | A heading outline, unique anchors, source and preview navigation, and synchronized scrolling.                               |
+| **Portable content**     | Markdown, zip, HTML, and PDF export, copy as rich text, pasted images stored locally, and workspace backups.                |
+| **Everyday comfort**     | A command menu, keyboard shortcuts, light and dark themes, adjustable panes, and responsive layouts.                        |
 
 ### Your documents stay in your browser
 
 MarkEdit stores documents in IndexedDB. Version snapshots, recoverable trash, and exportable backups help you recover and move your work.
 
-There is no automatic cloud sync. Clearing site data deletes local documents, so export backups regularly. External images in your documents still send requests to their image hosts.
+There is no automatic cloud sync. Clearing site data deletes local documents, so export backups regularly.
+
+**Share without a server.** A read-only share link stores the document, compressed, in the URL fragment (`#share=…`). Fragments are never sent to the hosting server. Recipients see a read-only view and can save a copy; pasted images stay in your browser and are not included.
+
+**Works offline and installs as an app.** After the first visit, a service worker keeps the app shell available offline, and supporting browsers offer _Install app_ from the More menu. New versions are announced in the app and applied when you choose to reload. External images in your documents still send requests to their image hosts.
 
 ### Words, code, formulas, and diagrams
 
@@ -57,13 +61,16 @@ npm run dev
 
 Open the local URL printed in your terminal. Use `npm run build` for a production build; static assets are written to `dist/`.
 
-| Shortcut       | Action                                     |
-| -------------- | ------------------------------------------ |
-| `⌘ / Ctrl + K` | Open the command menu                      |
-| `⌘ / Ctrl + S` | Save the current document                  |
-| `Esc`          | Close the command menu or leave focus mode |
+| Shortcut                           | Action                                     |
+| ---------------------------------- | ------------------------------------------ |
+| `⌘ / Ctrl + K`                     | Open the command menu                      |
+| `⌘ / Ctrl + S`                     | Save the current document                  |
+| `⌘ / Ctrl + B` / `I` / `E`         | Bold, italic, inline code                  |
+| `⌘ / Ctrl + Shift + X`             | Strikethrough                              |
+| `⌘ / Ctrl + Shift + 7` / `8` / `9` | Numbered, bulleted, task list              |
+| `Esc`                              | Close the command menu or leave focus mode |
 
-Markdown imports are limited to 1 MB. Workspace backups are limited to 20 MB and 1,000 documents, including trash and version history.
+Markdown imports are limited to 1 MB. Workspace backups are limited to 50 MB and 1,000 documents, including trash, version history, and pasted images.
 
 ## React components
 
@@ -140,7 +147,7 @@ See the [performance report](project/PERFORMANCE.md) for the 100 KB fixture, bef
 
 ## Roadmap and contributions
 
-Ongoing work focuses on long-document responsiveness, bundle size, real input-method and mobile-device coverage, and package publication. Cloud sync, a built-in image upload service, and an offline service worker are not included. SSR framework integrations require separate validation.
+Ongoing work focuses on long-document responsiveness, bundle size, real input-method and mobile-device coverage, and package publication. Cloud sync and a built-in image upload service are not included. SSR framework integrations require separate validation.
 
 Share reproducible bugs and use cases in [Issues](https://github.com/honkinglin/MarkEdit/issues), or follow the [contribution guide](CONTRIBUTING.md).
 
