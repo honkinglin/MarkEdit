@@ -166,3 +166,41 @@ export async function restoreAssets(assets: BackupAsset[]) {
     });
   }
 }
+
+export const UNUSED_ASSET_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * Deletes stored images that no Markdown source references. Recent images are
+ * kept regardless: another tab may hold unsaved text that uses them, and undo
+ * can bring back a reference that was just removed. Returns the paths deleted.
+ */
+export async function cleanupUnusedAssets(
+  sources: string[],
+  { olderThan = UNUSED_ASSET_GRACE_MS, now = Date.now() } = {},
+): Promise<string[]> {
+  const referenced = new Set(assetPaths(...sources));
+  const objects = await store('readwrite');
+  const removed: string[] = [];
+  await new Promise<void>((resolve, reject) => {
+    const transaction = objects.transaction;
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+    const cursor = objects.openCursor();
+    cursor.onsuccess = () => {
+      const current = cursor.result;
+      if (!current) return;
+      const asset = current.value as StoredAsset;
+      if (!referenced.has(asset.path) && now - asset.createdAt >= olderThan) {
+        current.delete();
+        removed.push(asset.path);
+      }
+      current.continue();
+    };
+  });
+  for (const path of removed) {
+    const url = objectUrls.get(path);
+    if (url) URL.revokeObjectURL(url);
+    objectUrls.delete(path);
+  }
+  return removed;
+}

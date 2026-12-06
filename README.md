@@ -23,14 +23,14 @@ The same editing capabilities are available as standalone React editor and previ
 
 ## Built for thoughtful writing
 
-| Capability               | What you get                                                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| **Focused editing**      | CodeMirror 6, formatting tools and shortcuts, search and replace, undo and redo, and edit, split, preview, and focus modes. |
-| **Rich expression**      | GFM tables and task lists, KaTeX formulas, Mermaid diagrams, and on-demand syntax highlighting.                             |
-| **Organized documents**  | Multiple documents, search, autosave, trash, version snapshots, and cross-tab synchronization.                              |
-| **Long-form navigation** | A heading outline, unique anchors, source and preview navigation, and synchronized scrolling.                               |
-| **Portable content**     | Markdown, zip, HTML, and PDF export, copy as rich text, pasted images stored locally, and workspace backups.                |
-| **Everyday comfort**     | A command menu, keyboard shortcuts, light and dark themes, adjustable panes, and responsive layouts.                        |
+| Capability               | What you get                                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Focused editing**      | CodeMirror 6, formatting tools and shortcuts, search and replace, undo and redo, and edit, split, preview, and focus modes.            |
+| **Rich expression**      | GFM tables and task lists, KaTeX formulas, Mermaid diagrams, and on-demand syntax highlighting.                                        |
+| **Organized documents**  | Multiple documents, search, autosave, trash, version snapshots, and cross-tab synchronization.                                         |
+| **Long-form navigation** | A heading outline, unique anchors, source and preview navigation, and synchronized scrolling.                                          |
+| **Portable content**     | Markdown, zip, HTML, and PDF export, copy as rich text, pasted images stored locally, and workspace backups.                           |
+| **Everyday comfort**     | A command menu that also searches your documents, keyboard shortcuts, light and dark themes, adjustable panes, and responsive layouts. |
 
 ### Your documents stay in your browser
 
@@ -63,7 +63,7 @@ Open the local URL printed in your terminal. Use `npm run build` for a productio
 
 | Shortcut                           | Action                                     |
 | ---------------------------------- | ------------------------------------------ |
-| `⌘ / Ctrl + K`                     | Open the command menu                      |
+| `⌘ / Ctrl + K`                     | Search commands and documents              |
 | `⌘ / Ctrl + S`                     | Save the current document                  |
 | `⌘ / Ctrl + B` / `I` / `E`         | Bold, italic, inline code                  |
 | `⌘ / Ctrl + Shift + X`             | Strikethrough                              |

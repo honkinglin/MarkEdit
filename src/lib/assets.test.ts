@@ -75,3 +75,34 @@ describe('local image assets', () => {
     expect(() => parseBackupAssets([{ path: '../x.png', type: 'image/png', data: '' }])).toThrow();
   });
 });
+
+describe('cleanupUnusedAssets', () => {
+  it('deletes only old images that nothing references', async () => {
+    const { cleanupUnusedAssets, putAsset } = await import('./assets');
+    const day = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const data = new Uint8Array([1, 2, 3]).buffer;
+    const used = 'assets/aaaaaaaaaaaaaaaa.png';
+    const unusedOld = 'assets/bbbbbbbbbbbbbbbb.png';
+    const unusedNew = 'assets/cccccccccccccccc.png';
+    const inSnapshot = 'assets/dddddddddddddddd.jpg';
+    for (const [path, age] of [
+      [used, 30],
+      [unusedOld, 30],
+      [unusedNew, 1],
+      [inSnapshot, 30],
+    ] as const)
+      await putAsset({ path, type: 'image/png', data, createdAt: now - age * day });
+
+    const removed = await cleanupUnusedAssets([`![a](${used})`, `old ![b](${inSnapshot})`], {
+      now,
+    });
+    expect(removed).toContain(unusedOld);
+    expect(removed).not.toContain(used);
+    expect(removed).not.toContain(unusedNew);
+    expect(removed).not.toContain(inSnapshot);
+    expect(await getAsset(unusedOld)).toBeUndefined();
+    expect(await getAsset(used)).toBeDefined();
+    expect(await getAsset(unusedNew)).toBeDefined();
+  });
+});

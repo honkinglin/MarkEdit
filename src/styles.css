@@ -909,19 +909,71 @@ body.resizing .pane-splitter {
   background: transparent;
   color: var(--text);
 }
+.command-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
 .command-list {
   margin: 12px 0;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
 }
-.command-list button {
+.command-group-label {
+  padding: 10px 10px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.command-option {
   display: flex;
-  justify-content: space-between;
-  padding: 11px 10px;
-  width: 100%;
-  text-align: left;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.command-option[aria-selected='true'] {
+  background: var(--hover);
+}
+.command-option[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.command-option > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.command-option-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.command-option-label,
+.command-option-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-option-detail {
+  color: var(--muted);
+  font-size: 12px;
+}
+.command-option-badge {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 7px;
 }
 .command-list kbd {
   color: var(--muted);
   font-size: 10px;
+  flex-shrink: 0;
 }
 .shortcut-help {
   color: var(--muted);

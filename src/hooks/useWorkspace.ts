@@ -4,7 +4,9 @@ import { DRAFT_KEY } from '../lib/draft';
 import { ConflictError, openRepository } from '../lib/documents';
 import type { DocumentInput, DocumentRecord, DocumentRepository } from '../lib/documents';
 
-export function useWorkspace() {
+/** `initialId` selects that document on load when it exists and is not in the trash. */
+export function useWorkspace(initialId: string | null = null) {
+  const preferred = useRef(initialId);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [active, setActive] = useState<DocumentRecord | null>(null);
   const [status, setStatus] = useState<'loading' | 'saved' | 'pending' | 'saving' | 'error'>(
@@ -65,7 +67,8 @@ export function useWorkspace() {
         }
         repository.current = opened;
         setDocuments(docs);
-        select(docs.find((doc) => doc.deletedAt === null) ?? null);
+        const open = docs.filter((doc) => doc.deletedAt === null);
+        select(open.find((doc) => doc.id === preferred.current) ?? open[0] ?? null);
         setError('');
       } catch (reason) {
         opened?.close();

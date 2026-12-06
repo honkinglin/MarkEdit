@@ -12,6 +12,9 @@
 - Package: `MarkdownPreview.resolveImage`, new `ToolbarItem` values, and relative paths accepted from `uploadImage`.
 - Read-only share links: the document is deflate-compressed into the URL fragment, opened in a read-only view, and can be saved as a copy. Oversized and damaged links are rejected.
 - Progressive web app: manifest and icons, a build-generated service worker (app shell precache, runtime caching of hashed chunks), an update banner, and an Install app action.
+- The open document's id is kept in the address bar (`#/doc/<id>`): refresh, bookmarks, and Back/Forward return to the same document; unknown ids show a notice.
+- The command menu (⌘/Ctrl K) also searches documents by title and content, with snippets, recent documents, and full arrow-key navigation.
+- Stored images that no document or snapshot references are deleted once per session after a 7-day grace period.
 
 ## 0.1.0 — react-markedit initial package release
 

@@ -14,8 +14,8 @@ async function openCommands(page: Page) {
 }
 async function command(page: Page, label: string) {
   await openCommands(page);
-  await page.getByRole('textbox', { name: 'Search commands' }).fill(label);
-  await page.getByRole('textbox', { name: 'Search commands' }).press('Enter');
+  await page.getByRole('combobox', { name: 'Search commands and documents' }).fill(label);
+  await page.getByRole('combobox', { name: 'Search commands and documents' }).press('Enter');
 }
 
 test('中文编辑、保存、刷新与 Markdown 下载', async ({ page, isMobile }, info) => {
@@ -43,9 +43,9 @@ test('命令菜单键盘路径与对话框焦点', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Markdown source' }).press('ControlOrMeta+k');
   const dialog = page.getByRole('dialog', { name: 'Commands and shortcuts' });
   await expect(dialog).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Search commands' })).toBeFocused();
-  await page.getByRole('textbox', { name: 'Search commands' }).fill('New document');
-  await page.getByRole('textbox', { name: 'Search commands' }).press('Enter');
+  await expect(page.getByRole('combobox', { name: 'Search commands and documents' })).toBeFocused();
+  await page.getByRole('combobox', { name: 'Search commands and documents' }).fill('New document');
+  await page.getByRole('combobox', { name: 'Search commands and documents' }).press('Enter');
   await expect(dialog).not.toBeVisible();
   await expect(page.getByText('Document created', { exact: true })).toBeVisible();
   const linkButton = page.getByRole('button', { name: 'Link', exact: true });
@@ -142,8 +142,10 @@ test.describe('English defaults', () => {
     );
     await page.screenshot({ path: info.outputPath('welcome.png'), fullPage: true });
     await openCommands(page);
-    await page.getByRole('textbox', { name: 'Search commands' }).fill('NEW DOCUMENT');
-    await page.getByRole('textbox', { name: 'Search commands' }).press('Enter');
+    await page
+      .getByRole('combobox', { name: 'Search commands and documents' })
+      .fill('NEW DOCUMENT');
+    await page.getByRole('combobox', { name: 'Search commands and documents' }).press('Enter');
     await expect(page.getByRole('textbox', { name: 'Document name' })).toHaveValue('Untitled.md');
     await expect(page.getByText('0 characters', { exact: false })).toBeVisible();
     await openPanel(page, 'Version history');
@@ -295,7 +297,7 @@ test('share links open a read-only copy that recipients can save', async ({ page
   await expect(shared.getByText('Read only')).toBeVisible();
   await shared.getByRole('button', { name: 'Save a copy' }).click();
   await expect(shared).not.toBeVisible();
-  await expect(other).toHaveURL(/\/$/);
+  await expect(other).toHaveURL(/\/#\/doc\/[\w-]+$/);
   await expect(other.getByRole('textbox', { name: 'Document name' })).toHaveValue(
     'Getting started.md',
   );
@@ -323,4 +325,58 @@ test('the installed app shell loads offline', async ({ page, context, browserNam
   // Role queries skip the hidden preview on phones; check the rendered DOM instead.
   await expect(page.locator('.markdown-body h1')).toHaveText('Give your ideas room to grow.');
   await context.setOffline(false);
+});
+
+test('document links, Back/Forward, and the command menu document search', async ({ page }) => {
+  await ready(page);
+  const name = page.getByRole('textbox', { name: 'Document name' });
+  await expect(page).toHaveURL(/#\/doc\/[\w-]+$/);
+  const first = page.url();
+
+  await command(page, 'New document');
+  await expect(name).toHaveValue('Untitled.md');
+  await replaceMarkdown(page, 'Markdown source', 'Notes about the quarterly zeppelin budget.');
+  await name.fill('Planning.md');
+  await command(page, 'Save current document');
+  await expect(page.getByText('Document saved', { exact: true })).toBeVisible();
+  await expect(page).not.toHaveURL(first);
+  const second = page.url();
+  await expect(page).toHaveTitle('Planning.md · MarkEdit');
+
+  await page.goBack();
+  await expect(name).toHaveValue('Getting started.md');
+  await expect(page).toHaveURL(first);
+  await page.goForward();
+  await expect(name).toHaveValue('Planning.md');
+
+  // A bookmarked document opens directly after a reload.
+  await page.goto(first);
+  await page.reload();
+  await expect(name).toHaveValue('Getting started.md');
+
+  // Content search finds the other document and shows where it matched.
+  await openCommands(page);
+  const search = page.getByRole('combobox', { name: 'Search commands and documents' });
+  await search.fill('zeppelin');
+  const result = page.getByRole('option', { name: /Planning\.md/ });
+  await expect(result).toContainText('zeppelin budget');
+  await expect(result).toHaveAttribute('aria-selected', 'true');
+  await search.press('Enter');
+  await expect(name).toHaveValue('Planning.md');
+  await expect(page).toHaveURL(second);
+
+  // Arrow keys move through results; an unknown link explains itself.
+  await openCommands(page);
+  await search.fill('');
+  await search.press('End');
+  await expect(page.getByRole('option', { name: /Getting started\.md/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await search.press('Escape');
+  await page.goto(first.replace(/#.*/, '#/doc/missing-document'));
+  await expect(
+    page.getByText('That document is no longer available', { exact: false }),
+  ).toBeVisible();
+  await expect(name).toHaveValue('Planning.md');
 });

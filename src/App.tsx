@@ -54,9 +54,17 @@ import { usePreviewValue } from './hooks/usePreviewValue';
 import { useScrollSync } from './hooks/useScrollSync';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useMediaQuery } from './hooks/useMediaQuery';
+import { routeDocumentId, useDocumentRoute } from './hooks/useDocumentRoute';
 import { markdownFilename } from './lib/draft';
 import { exportBackup, parseBackup, parseBackupImages } from './lib/documents';
-import { assetPaths, collectAssets, resolveAsset, restoreAssets, saveImage } from './lib/assets';
+import {
+  assetPaths,
+  cleanupUnusedAssets,
+  collectAssets,
+  resolveAsset,
+  restoreAssets,
+  saveImage,
+} from './lib/assets';
 // Export code is only needed on demand; keep it out of the initial bundle.
 const loadExporters = () => import('./lib/exporters');
 import type { Heading } from './lib/headings';
@@ -91,7 +99,9 @@ function downloadText(name: string, content: string | Blob, type = 'text/markdow
 export default function App() {
   const [language, setLanguage] = useState(getSavedLocale);
   activateLocale(language);
-  const workspace = useWorkspace();
+  const [initialRoute] = useState(routeDocumentId);
+  const [defaultTitle] = useState(() => document.title);
+  const workspace = useWorkspace(initialRoute);
   const { active, documents, status, error, conflict, busy, ready } = workspace;
   const [preferences] = useState(readPreferences);
   const [dark, setDark] = useState(preferences.dark);
@@ -182,6 +192,46 @@ export default function App() {
     window.addEventListener('hashchange', read);
     return () => window.removeEventListener('hashchange', read);
   }, []);
+  useDocumentRoute({
+    active,
+    documents,
+    ready,
+    paused: incoming !== null,
+    defaultTitle,
+    onNavigate: workspace.switchDocument,
+    onMissing: () => notify(messages.documentNotFound),
+  });
+  // Once per session, quietly delete stored images that no document or snapshot uses.
+  const exportAll = useRef(workspace.exportAll);
+  exportAll.current = workspace.exportAll;
+  const cleanedAssets = useRef(false);
+  useEffect(() => {
+    if (!ready || cleanedAssets.current) return;
+    const idle = (run: () => void) =>
+      typeof requestIdleCallback === 'function'
+        ? requestIdleCallback(run, { timeout: 30_000 })
+        : setTimeout(run, 2_000);
+    const timer = setTimeout(
+      () =>
+        idle(() => {
+          if (cleanedAssets.current) return;
+          cleanedAssets.current = true;
+          void exportAll
+            .current()
+            .then((records) =>
+              cleanupUnusedAssets(
+                records.flatMap((record) => [
+                  record.content,
+                  ...record.snapshots.map((snapshot) => snapshot.content),
+                ]),
+              ),
+            )
+            .catch(() => undefined);
+        }),
+      5_000,
+    );
+    return () => clearTimeout(timer);
+  }, [ready]);
   const closeShared = useCallback(() => {
     // Drop the fragment without adding a history entry, so Back does not reopen it.
     history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -396,6 +446,9 @@ export default function App() {
   }
   const togglePanel = (next: 'outline' | 'history') =>
     setPanel((current) => (current === next ? null : next));
+  const openDocument = (id: string) => {
+    if (id !== active?.id) void run(workspace.switchDocument(id), messages.documentSwitched);
+  };
   const trash = () => void run(workspace.remove(), messages.documentTrashed);
   const checkpoint = () => void run(workspace.checkpoint(), messages.versionSnapshotSaved);
 
@@ -560,7 +613,7 @@ export default function App() {
             busy={busy || !ready}
             onSelect={(id) => {
               if (narrow) setSidebar(false);
-              void run(workspace.switchDocument(id), messages.documentSwitched);
+              openDocument(id);
             }}
             onCreate={create}
             onRestore={(doc) => void run(workspace.restore(doc), messages.documentRestored)}
@@ -867,7 +920,14 @@ export default function App() {
           {notice?.text}
         </div>
       </main>
-      <CommandMenu open={menu} onClose={() => setMenu(false)} commands={commands} />
+      <CommandMenu
+        open={menu}
+        onClose={() => setMenu(false)}
+        commands={commands}
+        documents={documents}
+        activeId={active?.id ?? null}
+        onOpenDocument={openDocument}
+      />
       {active && (
         <ShareDialog
           open={sharing}
