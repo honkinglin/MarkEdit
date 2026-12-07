@@ -2,7 +2,12 @@ import { messages } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DRAFT_KEY } from '../lib/draft';
 import { ConflictError, openRepository } from '../lib/documents';
-import type { DocumentInput, DocumentRecord, DocumentRepository } from '../lib/documents';
+import type {
+  DocumentInput,
+  DocumentMeta,
+  DocumentRecord,
+  DocumentRepository,
+} from '../lib/documents';
 import { clearRescue, readRescues, resolveRescue, writeRescue } from '../lib/rescue';
 
 /** What happened to edits rescued from the previous visit. */
@@ -311,6 +316,27 @@ export function useWorkspace(initialId: string | null = null) {
       });
       return ok ? created : null;
     },
+    /** Sets tags or pinning on documents; `update` receives each stored record. */
+    organize: (ids: readonly string[], update: (doc: DocumentRecord) => DocumentMeta) =>
+      action(async (repo) => {
+        for (const id of ids) {
+          // The open document was just flushed, so its in-memory copy is current.
+          const doc = id === current.current?.id ? current.current : await repo.get(id);
+          if (!doc) continue;
+          const next = await repo.setMeta(doc, update(doc));
+          if (id === current.current?.id) select(next);
+        }
+      }),
+    /** Moves documents to the trash; opens another document if the open one went. */
+    removeMany: (ids: readonly string[]) =>
+      action(async (repo) => {
+        for (const id of ids) {
+          const doc = id === current.current?.id ? current.current : await repo.get(id);
+          if (doc && doc.deletedAt === null) await repo.setDeleted(doc, true);
+        }
+        if (current.current && ids.includes(current.current.id))
+          select((await repo.list()).find((doc) => doc.deletedAt === null) ?? null);
+      }),
     remove: () =>
       action(async (repo) => {
         if (!current.current) return;

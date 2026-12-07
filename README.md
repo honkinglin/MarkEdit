@@ -44,6 +44,13 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 
 **Works offline and installs as an app.** After the first visit, a service worker keeps the app shell available offline, and supporting browsers offer _Install app_ from the More menu. New versions are announced in the app and applied when you choose to reload. External images in your documents still send requests to their image hosts.
 
+### Organize your library
+
+- **Tags and pins.** Tag documents from a row's ⋯ menu and filter the sidebar with tag chips; pinned documents stay at the top. Tags and pins travel with backups.
+- **Sort** by recently edited, name, or recently created; the choice is remembered.
+- **Bulk actions.** Select several documents to tag, pin, export as a .zip, or move to the trash at once.
+- **Link documents.** Type `[[` for a list of document names; `[[Name]]` or `[[Name|label]]` becomes a link in the preview that opens that document.
+
 ### Writing aids
 
 - **Paste from anywhere.** Formatted text copied from web pages, Google Docs, Word, or Notion is pasted as Markdown: headings, emphasis, links, lists, tables, and code blocks. ⌘/Ctrl Shift V pastes plain text.

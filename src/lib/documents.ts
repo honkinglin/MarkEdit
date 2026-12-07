@@ -2,6 +2,7 @@ import { messages } from '../i18n';
 import { initialDraft, isLegacyWelcomeDraft, parseDraft } from './draft';
 import { parseBackupAssets } from './assets';
 import type { BackupAsset } from './assets';
+import { normalizeTags } from './library';
 
 export interface Snapshot {
   id: string;
@@ -18,7 +19,11 @@ export interface DocumentRecord {
   deletedAt: number | null;
   revision: number;
   snapshots: Snapshot[];
+  /** Added in the library update; absent on older records. */
+  tags?: string[];
+  pinned?: boolean;
 }
+export type DocumentMeta = Pick<DocumentRecord, 'tags' | 'pinned'>;
 export type DocumentInput = Pick<DocumentRecord, 'name' | 'content'>;
 export class ConflictError extends Error {
   constructor() {
@@ -155,12 +160,23 @@ export class DocumentRepository {
     });
     return doc;
   }
-  async change(id: string, revision: number, update: (current: DocumentRecord) => DocumentRecord) {
+  /** `touch: false` keeps `updatedAt`, for changes that are not edits (tags, pins). */
+  async change(
+    id: string,
+    revision: number,
+    update: (current: DocumentRecord) => DocumentRecord,
+    touch = true,
+  ) {
     return this.transact('readwrite', async (tx) => {
       const store = tx.objectStore('documents');
       const current: DocumentRecord | undefined = await request(store.get(id));
       if (!current || current.revision !== revision) throw new ConflictError();
-      const next = { ...update(current), id, revision: revision + 1, updatedAt: Date.now() };
+      const next = {
+        ...update(current),
+        id,
+        revision: revision + 1,
+        updatedAt: touch ? Date.now() : current.updatedAt,
+      };
       await request(store.put(next));
       return next;
     });
@@ -198,6 +214,19 @@ export class DocumentRepository {
         snapshots: [...current.snapshots, snapshotOf(current)].slice(-30),
       };
     });
+  }
+  /** Changes tags or pinning without counting as an edit. */
+  async setMeta(doc: DocumentRecord, meta: DocumentMeta) {
+    return this.change(
+      doc.id,
+      doc.revision,
+      (current) => ({
+        ...current,
+        ...(meta.tags !== undefined && { tags: normalizeTags(meta.tags) }),
+        ...(meta.pinned !== undefined && { pinned: meta.pinned }),
+      }),
+      false,
+    );
   }
   async setDeleted(doc: DocumentRecord, deleted: boolean) {
     return this.change(doc.id, doc.revision, (current) => ({
@@ -288,6 +317,8 @@ export function parseBackup(raw: string): DocumentRecord[] {
       deletedAt: entry.deletedAt,
       revision: 1,
       snapshots,
+      ...(Array.isArray(entry.tags) && { tags: normalizeTags(entry.tags) }),
+      ...(entry.pinned === true && { pinned: true }),
     };
   });
 }

@@ -4,6 +4,7 @@ import { syntaxTree } from '@codemirror/language';
 import { hasRichStructure, loadConverter, loadedConverter } from './richText';
 import { emptyRow, findTable, formatTable, parseTable, cellAt, type Table } from './tables';
 import { countText, type TextCounts } from './writingStats';
+import { documentLinkCompletions, type Linkable } from './docLinks';
 
 /* ---------- Tables ---------- */
 
@@ -281,9 +282,16 @@ export function writingExtensions(options: {
   typewriter: boolean;
   onCursor: (info: CursorInfo) => void;
   view: { current: EditorView | null };
+  /** Documents offered when typing [[; read on demand so the list can change. */
+  documents?: () => readonly Linkable[];
 }): Extension[] {
+  // One source for the editor's lifetime: completion matches results to sources by identity.
+  const linkData = options.documents
+    ? [{ autocomplete: documentLinkCompletions(options.documents) }]
+    : null;
   return [
     tableKeymap,
+    ...(linkData ? [EditorState.languageData.of(() => linkData)] : []),
     richPaste(),
     reporter(options.onCursor, options.view),
     ...(options.typewriter ? [typewriter] : []),

@@ -23,6 +23,9 @@
 - The outline highlights the section you are reading in the editor or the preview.
 - Status bar: word count (CJK characters count individually), reading time, selection counts, and a per-document word goal with progress.
 - Typewriter scrolling keeps the cursor line centred; the setting is remembered.
+- Document tags with filter chips, pinned documents, and sorting by edit time, name, or creation time. Tags and pins are kept in backups; changing them does not count as an edit.
+- Select mode in the sidebar: tag, pin, export (.zip), or trash several documents at once.
+- `[[Name]]` / `[[Name|label]]` links between documents, completed after `[[` in the editor and opened from the preview.
 - Fixed: edits made in the last moment before closing or reloading the page could be lost while autosave was pending. Unsaved text is now kept synchronously and restored on the next visit (as a separate copy if the document changed elsewhere); the leave-page prompt only appears if it cannot be kept.
 - Fixed: Safari could announce “a new version is available” on the very first visit, which also hid the backup reminder.
 

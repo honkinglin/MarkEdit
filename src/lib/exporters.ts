@@ -226,11 +226,22 @@ export async function copyHtml(html: string, text: string) {
 }
 
 /** A zip with the Markdown file and an `assets/` folder, matching the paths in the Markdown. */
-export async function markdownArchive(filename: string, content: string) {
+/** Zips Markdown files with the local images they use; repeated names get a number. */
+export async function markdownArchive(files: { name: string; content: string }[]) {
   const encoder = new TextEncoder();
-  const assets = await Promise.all(assetPaths(content).map(getAsset));
+  const used = new Set<string>();
+  const unique = (name: string) => {
+    const [, stem, ext] = /^(.*?)(\.[^.]*)?$/.exec(name) ?? [name, name, ''];
+    let candidate = name;
+    for (let index = 2; used.has(candidate.toLocaleLowerCase()); index += 1)
+      candidate = `${stem} ${index}${ext ?? ''}`;
+    used.add(candidate.toLocaleLowerCase());
+    return candidate;
+  };
+  const paths = assetPaths(...files.map((file) => file.content));
+  const assets = await Promise.all(paths.map(getAsset));
   const zip = createZip([
-    { name: filename, data: encoder.encode(content) },
+    ...files.map((file) => ({ name: unique(file.name), data: encoder.encode(file.content) })),
     ...assets.flatMap((asset) =>
       asset ? [{ name: asset.path, data: new Uint8Array(asset.data) }] : [],
     ),

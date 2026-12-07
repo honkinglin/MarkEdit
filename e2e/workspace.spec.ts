@@ -591,3 +591,101 @@ test('linked files are written on save and reloaded when changed on disk', async
   await command(page, 'Stop syncing with file');
   await expect(page.getByRole('button', { name: /saved-as\.md/ })).not.toBeVisible();
 });
+
+async function openLibrary(page: Page) {
+  const library = page.getByRole('complementary', { name: 'Document library' });
+  if (!(await library.isVisible()))
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
+  return library;
+}
+
+test('documents are pinned, tagged, sorted, and handled in bulk', async ({ page }) => {
+  await ready(page);
+  const name = page.getByRole('textbox', { name: 'Document name' });
+  for (const title of ['Apples.md', 'Roadmap.md']) {
+    await command(page, 'New document');
+    await replaceMarkdown(page, 'Markdown source', `# ${title}`);
+    await name.fill(title);
+    await command(page, 'Save current document');
+    await expect(page).toHaveTitle(`${title} · MarkEdit`);
+  }
+
+  let library = await openLibrary(page);
+  const rowMenu = (doc: string) =>
+    library.getByRole('button', { name: `Actions for ${doc}`, exact: true });
+  await rowMenu('Getting started.md').click();
+  await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
+  await expect(library.getByText('Pinned', { exact: true })).toBeVisible();
+
+  await rowMenu('Roadmap.md').click();
+  await page.getByRole('menuitem', { name: 'Edit tags…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Tags for Roadmap.md' });
+  await dialog.getByRole('textbox', { name: 'New tag' }).fill('#work');
+  await dialog.getByRole('button', { name: 'Save tags' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(library.locator('.document-tags')).toHaveText(['work']);
+
+  // Tags and pins survive a reload.
+  await page.reload();
+  library = await openLibrary(page);
+  const filter = library.getByRole('group', { name: 'Filter by tag' });
+  await filter.getByRole('button', { name: 'work 1' }).click();
+  await expect(library.getByRole('button', { name: 'Getting started.md' })).toHaveCount(0);
+  await expect(library.getByRole('button', { name: /Roadmap\.md/ }).first()).toBeVisible();
+  await filter.getByRole('button', { name: 'All', exact: true }).click();
+
+  const titles = library.locator('.document-title');
+  await expect(titles).toHaveText(['Getting started.md', 'Roadmap.md', 'Apples.md']);
+  await library.getByRole('button', { name: 'Sort documents' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Name' }).click();
+  await expect(titles).toHaveText(['Getting started.md', 'Apples.md', 'Roadmap.md']);
+
+  // Several documents at once: tag, export, and move to the trash.
+  await library.getByRole('button', { name: 'Select documents' }).click();
+  await library.getByRole('checkbox', { name: 'Select all' }).check();
+  const bulk = library.getByRole('toolbar', { name: 'Selected documents' });
+  await expect(bulk).toContainText('3 selected');
+  await bulk.getByRole('button', { name: 'Edit tags…' }).click();
+  const many = page.getByRole('dialog', { name: 'Tags for 3 documents' });
+  await many.getByRole('textbox', { name: 'New tag' }).fill('2026');
+  await many.getByRole('button', { name: 'Save tags' }).click();
+  await expect(filter.getByRole('button', { name: '2026 3' })).toBeVisible();
+
+  const downloaded = page.waitForEvent('download');
+  await bulk.getByRole('button', { name: 'Export selected as .zip' }).click();
+  expect((await downloaded).suggestedFilename()).toMatch(/^markedit-\d{4}-\d{2}-\d{2}\.zip$/);
+
+  await library.getByRole('checkbox', { name: 'Select all' }).uncheck();
+  await library.getByRole('checkbox', { name: /Apples\.md/ }).check();
+  await bulk.getByRole('button', { name: 'Move selected to trash' }).click();
+  await expect(page.getByText('Moved to trash.', { exact: false })).toBeVisible();
+  await expect(library.getByRole('button', { name: /Trash 1/ })).toBeVisible();
+});
+
+test('[[links]] complete document names and open the linked document', async ({
+  page,
+  isMobile,
+}) => {
+  await ready(page);
+  const name = page.getByRole('textbox', { name: 'Document name' });
+  await command(page, 'New document');
+  await name.fill('Roadmap.md');
+  await command(page, 'Save current document');
+  await expect(page.getByText('Document saved', { exact: true })).toBeVisible();
+  const roadmap = page.url();
+  await page.goBack();
+  await expect(name).toHaveValue('Getting started.md');
+
+  const source = page.getByRole('textbox', { name: 'Markdown source' });
+  await replaceMarkdown(page, 'Markdown source', 'See ');
+  await source.press('ControlOrMeta+End');
+  await source.pressSequentially('[[road');
+  await page.getByRole('option', { name: 'Roadmap' }).click();
+  await source.pressSequentially(' next');
+  await expect(source).toContainText('See [[Roadmap]] next');
+
+  await showView(page, 'Preview', isMobile);
+  await page.getByRole('link', { name: 'Roadmap', exact: true }).click();
+  await expect(name).toHaveValue('Roadmap.md');
+  await expect(page).toHaveURL(roadmap);
+});

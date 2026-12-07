@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -23,6 +24,7 @@ export function MenuButton({
   items,
   className = 'icon-button',
   disabled = false,
+  floating = false,
 }: {
   /** Accessible name of the trigger and the menu. */
   label: string;
@@ -31,11 +33,46 @@ export function MenuButton({
   items: MenuEntry[];
   className?: string;
   disabled?: boolean;
+  /** Positions the menu against the viewport, for triggers inside scrolling lists. */
+  floating?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  const popover = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<CSSProperties | undefined>();
+
+  // Place a floating menu under the trigger, or above it when there is no room below,
+  // and keep it there while the page scrolls.
+  useLayoutEffect(() => {
+    if (!open || !floating) return setPosition(undefined);
+    const place = () => {
+      const anchor = trigger.current!.getBoundingClientRect();
+      const height = popover.current?.offsetHeight ?? 0;
+      const width = popover.current?.offsetWidth ?? 0;
+      const below = anchor.bottom + 6 + height <= window.innerHeight - 8;
+      // Right-aligned to the trigger, unless that would push it off the left edge.
+      const fitsLeft = anchor.right - width >= 8;
+      setPosition({
+        position: 'fixed',
+        ...(fitsLeft
+          ? { right: Math.max(8, window.innerWidth - anchor.right) }
+          : {
+              right: 'auto',
+              left: Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8)),
+            }),
+        top: below ? anchor.bottom + 6 : Math.max(8, anchor.top - 6 - height),
+      });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open, floating]);
 
   const enabledItems = () =>
     Array.from(
@@ -99,7 +136,14 @@ export function MenuButton({
         {icon}
       </button>
       {open && (
-        <div className="menu-popover" role="menu" id={menuId} aria-label={label}>
+        <div
+          ref={popover}
+          className="menu-popover"
+          role="menu"
+          id={menuId}
+          aria-label={label}
+          style={floating ? (position ?? { position: 'fixed', visibility: 'hidden' }) : undefined}
+        >
           {items.map((item, index) =>
             item === 'separator' ? (
               <div className="menu-separator" role="separator" key={`separator-${index}`} />

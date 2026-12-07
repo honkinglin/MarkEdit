@@ -48,6 +48,7 @@ import type { EditorView } from '@codemirror/view';
 import { editTable, tableEdits, writingExtensions } from './lib/editorExtensions';
 import type { CursorInfo } from './lib/editorExtensions';
 import { readGoals, writeGoals } from './lib/writingStats';
+import { linkDocuments } from './lib/docLinks';
 import { HistoryPanel } from './components/HistoryPanel';
 import { ShareDialog } from './components/ShareDialog';
 import { SharedView } from './components/SharedView';
@@ -214,10 +215,20 @@ export default function App() {
   // Editor features that live in the app: tables, rich paste, typewriter scrolling.
   const editorView = useRef<EditorView | null>(null);
   const [cursor, setCursor] = useState<CursorInfo>({ selection: null, inTable: false });
+  const libraryRef = useRef(documents);
+  libraryRef.current = documents;
   const editorExtensions = useMemo(
-    () => writingExtensions({ typewriter, onCursor: setCursor, view: editorView }),
+    () =>
+      writingExtensions({
+        typewriter,
+        onCursor: setCursor,
+        view: editorView,
+        documents: () => libraryRef.current,
+      }),
     [typewriter],
   );
+  // [[Name]] links to other documents become real links in the preview.
+  const linkedPreview = useMemo(() => linkDocuments(preview, documents), [preview, documents]);
   const [goals, setGoals] = useState(readGoals);
   const [goalEditor, setGoalEditor] = useState(false);
   function setGoal(goal: number | null) {
@@ -463,9 +474,28 @@ export default function App() {
       if (!active) return;
       downloadText(
         `${baseName}.zip`,
-        await (await loadExporters()).markdownArchive(`${baseName}.md`, active.content),
+        await (
+          await loadExporters()
+        ).markdownArchive([{ name: `${baseName}.md`, content: active.content }]),
       );
       return messages.zipExported;
+    });
+  const exportDocuments = (ids: string[]) =>
+    exportWith(async () => {
+      const chosen = documents
+        .filter((doc) => ids.includes(doc.id))
+        .map((doc) => (doc.id === active?.id ? active : doc));
+      if (!chosen.length) return;
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadText(
+        `markedit-${stamp}.zip`,
+        await (
+          await loadExporters()
+        ).markdownArchive(
+          chosen.map((doc) => ({ name: markdownFilename(doc.name), content: doc.content })),
+        ),
+      );
+      return messages.documentsExported(chosen.length);
     });
   const exportHtmlFile = () =>
     exportWith(async () => {
@@ -817,6 +847,15 @@ export default function App() {
             }}
             onCreate={create}
             onRestore={(doc) => void run(workspace.restore(doc), messages.documentRestored)}
+            locale={language === 'zh' ? 'zh-CN' : 'en'}
+            onOrganize={(ids, update) => void workspace.organize(ids, update)}
+            onTrash={(ids) =>
+              void run(
+                workspace.removeMany(ids),
+                ids.length === 1 ? messages.documentTrashed : messages.documentsTrashed(ids.length),
+              )
+            }
+            onExport={(ids) => void exportDocuments(ids)}
             onClose={() => setSidebar(false)}
           />
         </>
@@ -1061,7 +1100,7 @@ export default function App() {
                 >
                   <div className="preview-scroll" ref={previewContainer} onScroll={previewScroll}>
                     <MarkdownPreview
-                      value={preview}
+                      value={linkedPreview}
                       onHeadings={receiveHeadings}
                       locale={language}
                       resolveImage={resolveAsset}

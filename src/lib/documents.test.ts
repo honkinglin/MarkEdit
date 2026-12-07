@@ -4,6 +4,8 @@ import {
   ConflictError,
   ENGLISH_WELCOME_MIGRATION_KEY,
   exportBackup,
+  newDocument,
+  parseBackup,
   openRepository,
 } from './documents';
 import type { DocumentRepository } from './documents';
@@ -180,5 +182,18 @@ describe('IndexedDB 文档仓库', () => {
     const saved = await repo.save({ ...doc, content: '新内容' });
     expect(saved.content).toBe('新内容');
     expect(saved.revision).toBe(2);
+  });
+});
+
+describe('tags and pins in backups', () => {
+  it('round-trips tags and pinning, normalizing what it reads', () => {
+    const doc = { ...newDocument({ name: 'a.md', content: 'a' }), tags: ['Work'], pinned: true };
+    expect(parseBackup(exportBackup([doc]))[0]).toMatchObject({ tags: ['Work'], pinned: true });
+    const raw = JSON.parse(exportBackup([doc]));
+    raw.documents[0].tags = ['#Ideas', 'ideas', 7];
+    raw.documents[0].pinned = 'yes';
+    const [parsed] = parseBackup(JSON.stringify(raw));
+    expect(parsed.tags).toEqual(['Ideas']);
+    expect(parsed.pinned).toBeUndefined();
   });
 });

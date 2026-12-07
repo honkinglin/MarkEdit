@@ -212,3 +212,56 @@ describe('unsaved edits survive leaving the page', () => {
     expect(api.documents.filter((doc) => doc.deletedAt === null)).toHaveLength(1);
   });
 });
+
+describe('organizing documents', () => {
+  it('tags and pins the open document mid-edit without a conflict or a new edit time', async () => {
+    await mount();
+    const id = api.active!.id;
+    await act(async () => {
+      api.edit({ content: 'typing' });
+      await api.organize([id], () => ({ tags: ['Work', ' work '], pinned: true }));
+    });
+    expect(api.active).toMatchObject({ content: 'typing', tags: ['Work'], pinned: true });
+    const repo = await openRepository();
+    const stored = (await repo.get(id))!;
+    expect(stored.content).toBe('typing');
+    await act(async () => {
+      api.edit({ content: 'more typing' });
+      await api.flush();
+    });
+    expect(api.conflict).toBe(false);
+    expect((await repo.get(id))!).toMatchObject({ content: 'more typing', tags: ['Work'] });
+    const editedAt = (await repo.get(id))!.updatedAt;
+    await act(async () => {
+      await api.organize([id], () => ({ pinned: false }));
+    });
+    const after = (await repo.get(id))!;
+    // Unpinning is not an edit: the document keeps its place in "recently edited".
+    expect(after.updatedAt).toBe(editedAt);
+    expect(after).toMatchObject({ pinned: false, tags: ['Work'] });
+    repo.close();
+  });
+
+  it('moves several documents to the trash and opens one that is left', async () => {
+    await mount();
+    const first = api.active!.id;
+    await act(async () => {
+      await api.create({ name: 'b.md', content: 'b' });
+    });
+    const second = api.active!.id;
+    await act(async () => {
+      await api.create({ name: 'c.md', content: 'c' });
+    });
+    const third = api.active!.id;
+    await act(async () => {
+      await api.removeMany([second, third]);
+    });
+    expect(api.active?.id).toBe(first);
+    expect(
+      api.documents
+        .filter((doc) => doc.deletedAt !== null)
+        .map((doc) => doc.id)
+        .sort(),
+    ).toEqual([second, third].sort());
+  });
+});
