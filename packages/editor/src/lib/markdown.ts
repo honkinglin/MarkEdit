@@ -1,7 +1,6 @@
 import type { Root } from 'mdast';
 import { visit } from 'unist-util-visit';
-import remarkMath from 'remark-math';
-import remarkGfm from 'remark-gfm';
+import { remarkGfmParse, remarkMathParse } from './parsePlugins';
 import { remarkHeadings } from './headings';
 
 export function remarkSourceMap() {
@@ -38,4 +37,4 @@ export function remarkSourceMap() {
     });
   };
 }
-export const previewPlugins = [remarkGfm, remarkMath, remarkHeadings, remarkSourceMap];
+export const previewPlugins = [remarkGfmParse, remarkMathParse, remarkHeadings, remarkSourceMap];

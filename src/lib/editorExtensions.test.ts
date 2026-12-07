@@ -6,6 +6,10 @@ import { markdownLanguage } from '@codemirror/lang-markdown';
 import { editTable, tableEdits, writingExtensions } from './editorExtensions';
 import type { CursorInfo } from './editorExtensions';
 
+// jsdom has no layout; CodeMirror's measuring pass expects these to exist.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 const views: EditorView[] = [];
 function setup(doc: string, cursor: number) {
   const reports: CursorInfo[] = [];

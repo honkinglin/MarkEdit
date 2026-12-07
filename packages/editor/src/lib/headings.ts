@@ -2,8 +2,7 @@ import { messagesFor } from '../i18n';
 import type { EditorLocale } from '../i18n';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
+import { remarkGfmParse, remarkMathParse } from './parsePlugins';
 import { visit } from 'unist-util-visit';
 import { toString } from 'mdast-util-to-string';
 import type { Root } from 'mdast';
@@ -14,7 +13,7 @@ export interface Heading {
   depth: number;
   line: number;
 }
-const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
+const parser = unified().use(remarkParse).use(remarkGfmParse).use(remarkMathParse);
 export function annotateHeadings(tree: Root, prefix = '', locale: EditorLocale = 'en'): Heading[] {
   const messages = messagesFor(locale);
   const headings: Heading[] = [];

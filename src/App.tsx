@@ -1,5 +1,5 @@
 import { activateLocale, getSavedLocale, messages, persistLocale } from './i18n';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
   ArchiveRestore,
@@ -50,7 +50,6 @@ import type { CursorInfo } from './lib/editorExtensions';
 import { readGoals, writeGoals } from './lib/writingStats';
 import { linkDocuments } from './lib/docLinks';
 import { HistoryPanel } from './components/HistoryPanel';
-import { ShareDialog } from './components/ShareDialog';
 import { SharedView } from './components/SharedView';
 import type { IncomingShare } from './components/SharedView';
 import { decodeShare, shareData } from './lib/share';
@@ -67,7 +66,7 @@ import { useMediaQuery } from './hooks/useMediaQuery';
 import { routeDocumentId, useDocumentRoute } from './hooks/useDocumentRoute';
 import { useLocalFiles } from './hooks/useLocalFiles';
 import { useFileDrop } from './hooks/useFileDrop';
-import { StorageDialog } from './components/StorageDialog';
+import { ShareDialog, StorageDialog, useOpened } from './components/lazyDialogs';
 import {
   SNOOZE,
   backupReminder,
@@ -141,6 +140,8 @@ export default function App() {
   const [menu, setMenu] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [storageOpen, setStorageOpen] = useState(false);
+  const storageMounted = useOpened(storageOpen);
+  const shareMounted = useOpened(sharing);
   const [backupState, setBackupState] = useState(() => readBackupState());
   const [update, setUpdate] = useState<(() => void) | null>(null);
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
@@ -1202,19 +1203,23 @@ export default function App() {
           {notice?.text}
         </div>
       </main>
-      <StorageDialog
-        open={storageOpen}
-        documentCount={documents.filter((doc) => doc.deletedAt === null).length}
-        lastBackupAt={backupState.lastBackupAt}
-        locale={language}
-        busy={busy || !ready}
-        onBackup={() => void backup()}
-        onRestore={() => {
-          setStorageOpen(false);
-          backupInput.current?.click();
-        }}
-        onClose={() => setStorageOpen(false)}
-      />
+      {storageMounted && (
+        <Suspense fallback={null}>
+          <StorageDialog
+            open={storageOpen}
+            documentCount={documents.filter((doc) => doc.deletedAt === null).length}
+            lastBackupAt={backupState.lastBackupAt}
+            locale={language}
+            busy={busy || !ready}
+            onBackup={() => void backup()}
+            onRestore={() => {
+              setStorageOpen(false);
+              backupInput.current?.click();
+            }}
+            onClose={() => setStorageOpen(false)}
+          />
+        </Suspense>
+      )}
       <CommandMenu
         open={menu}
         onClose={() => setMenu(false)}
@@ -1223,13 +1228,15 @@ export default function App() {
         activeId={active?.id ?? null}
         onOpenDocument={openDocument}
       />
-      {active && (
-        <ShareDialog
-          open={sharing}
-          name={active.name}
-          content={active.content}
-          onClose={() => setSharing(false)}
-        />
+      {active && shareMounted && (
+        <Suspense fallback={null}>
+          <ShareDialog
+            open={sharing}
+            name={active.name}
+            content={active.content}
+            onClose={() => setSharing(false)}
+          />
+        </Suspense>
       )}
       {incoming && (
         <SharedView

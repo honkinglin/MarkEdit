@@ -408,6 +408,9 @@ test('the installed app shell loads offline', async ({ page, context, browserNam
   await expect(page.getByRole('textbox', { name: 'Markdown source' })).toBeVisible();
   // Role queries skip the hidden preview on phones; check the rendered DOM instead.
   await expect(page.locator('.markdown-body h1')).toHaveText('Give your ideas room to grow.');
+  // Dialogs that load on first use are part of the offline shell too.
+  await command(page, 'Storage and backup');
+  await expect(page.getByRole('dialog', { name: 'Storage and backup' })).toBeVisible();
   await context.setOffline(false);
 });
 

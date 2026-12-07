@@ -1,5 +1,5 @@
 import { messages } from '../i18n';
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
   BookOpen,
@@ -20,7 +20,7 @@ import {
 import type { DocumentMeta, DocumentRecord } from '../lib/documents';
 import { MenuButton } from './MenuButton';
 import type { MenuEntry } from './MenuButton';
-import { TagDialog } from './TagDialog';
+import { TagDialog, useOpened } from './lazyDialogs';
 import { applyTagStates, libraryView, tagCounts, tagsOf } from '../lib/library';
 import type { SortOrder } from '../lib/library';
 
@@ -67,6 +67,7 @@ export function DocumentSidebar({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [tagging, setTagging] = useState<string[]>([]);
+  const tagDialogMounted = useOpened(tagging.length > 0);
 
   // The open document's name and tags can be ahead of the stored list.
   const current = useMemo(
@@ -413,16 +414,20 @@ export function DocumentSidebar({
           {messages.savedInThisBrowserExportABackup}
         </div>
       )}
-      <TagDialog
-        documents={current.filter((doc) => tagging.includes(doc.id))}
-        known={tags.map((entry) => entry.name)}
-        onClose={() => setTagging([])}
-        onApply={(states) => {
-          const ids = tagging;
-          setTagging([]);
-          onOrganize(ids, (doc) => ({ tags: applyTagStates(doc, states) }));
-        }}
-      />
+      {tagDialogMounted && (
+        <Suspense fallback={null}>
+          <TagDialog
+            documents={current.filter((doc) => tagging.includes(doc.id))}
+            known={tags.map((entry) => entry.name)}
+            onClose={() => setTagging([])}
+            onApply={(states) => {
+              const ids = tagging;
+              setTagging([]);
+              onOrganize(ids, (doc) => ({ tags: applyTagStates(doc, states) }));
+            }}
+          />
+        </Suspense>
+      )}
     </aside>
   );
 }

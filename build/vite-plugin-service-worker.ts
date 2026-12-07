@@ -12,7 +12,13 @@ const PUBLIC_FILES = [
   '/icons/apple-touch-icon.png',
 ];
 
-/** Files the first screen needs: entry chunks, their static imports, and their CSS. */
+const isAppDialog = (chunk: OutputChunk) =>
+  chunk.isDynamicEntry && !!chunk.facadeModuleId?.replace(/\\/g, '/').includes('/src/components/');
+
+/**
+ * Files the app needs offline: entry chunks, their static imports, and their CSS,
+ * plus app dialogs that load on first use (they are small, and must open offline).
+ */
 export function shellFiles(bundle: OutputBundle) {
   const files = new Set<string>();
   const visit = (name: string) => {
@@ -25,13 +31,13 @@ export function shellFiles(bundle: OutputBundle) {
     chunk.imports.forEach(visit);
   };
   Object.values(bundle).forEach((item) => {
-    if (item.type === 'chunk' && item.isEntry) visit(item.fileName);
+    if (item.type === 'chunk' && (item.isEntry || isAppDialog(item))) visit(item.fileName);
   });
   return [...files].sort();
 }
 
 /**
- * Emits `sw.js` with a precache list of the app shell. Lazily loaded chunks
+ * Emits `sw.js` with a precache list of the app shell. Other lazily loaded chunks
  * (diagrams, formulas, highlighting, exports) are cached the first time they are used.
  */
 export function serviceWorker(): Plugin {

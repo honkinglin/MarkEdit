@@ -134,7 +134,7 @@ Nonstandard `flow`, `seq`, and `[TOC]` directives are not supported. Use Mermaid
 
 ### Transitive math dependency
 
-The editor renders formulas with KaTeX `^0.19.1`. Upstream `remark-math` also installs an older KaTeX through `micromark-extension-math` for an HTML renderer that this editor does not call. That transitive version is flagged by [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7). Until upstream updates its range, npm consumers can add this override to their application package.json:
+The editor renders formulas with KaTeX `^0.19.1`. Its math parser dependency, `micromark-extension-math`, also installs an older KaTeX for an HTML renderer that this editor does not call. That transitive version is flagged by [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7). Until upstream updates its range, npm consumers can add this override to their application package.json:
 
 ```json
 {
