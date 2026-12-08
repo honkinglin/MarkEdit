@@ -406,6 +406,8 @@ export function EditorInput({
                 title={item.key ? `${item.label} (${shortcutLabel(item.key)})` : item.label}
                 aria-label={item.label}
                 aria-keyshortcuts={item.key ? ariaShortcut(item.key) : undefined}
+                // Keep focus (and a phone's keyboard) in the editor while formatting.
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => format(item)}
               >
                 <item.icon size={17} />

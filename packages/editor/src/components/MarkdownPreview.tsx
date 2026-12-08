@@ -14,7 +14,16 @@ import { PreviewImage } from './preview/PreviewImage';
 import type { ResolveImage } from './preview/PreviewImage';
 
 function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): Components {
+  const messages = messagesFor(locale);
   return {
+    input({ node: _node, ...props }) {
+      // Task list checkboxes have no label of their own; the item text follows them.
+      if (props.type === 'checkbox')
+        return (
+          <input {...props} aria-label={props.checked ? messages.taskDone : messages.taskOpen} />
+        );
+      return <input {...props} />;
+    },
     img({ node: _node, src, ...props }) {
       return (
         <PreviewImage

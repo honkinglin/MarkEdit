@@ -242,6 +242,28 @@ describe('organizing documents', () => {
     repo.close();
   });
 
+  it('updates links after a rename, including unsaved text in the open document', async () => {
+    await mount();
+    await act(async () => {
+      await api.create({ name: 'Other.md', content: 'See [[Roadmap|plan]] and `[[Roadmap]]`.' });
+    });
+    const other = api.active!.id;
+    await act(async () => {
+      await api.create({ name: 'Plan.md', content: '' });
+    });
+    let count: number | null = null;
+    await act(async () => {
+      api.edit({ content: 'Self: [[roadmap]]' });
+      count = await api.relink('Roadmap.md', 'Plan.md');
+    });
+    expect(count).toBe(2);
+    expect(api.active!.content).toBe('Self: [[Plan]]');
+    const repo = await openRepository();
+    expect((await repo.get(other))!.content).toBe('See [[Plan|plan]] and `[[Roadmap]]`.');
+    expect((await repo.get(api.active!.id))!.content).toBe('Self: [[Plan]]');
+    repo.close();
+  });
+
   it('moves several documents to the trash and opens one that is left', async () => {
     await mount();
     const first = api.active!.id;

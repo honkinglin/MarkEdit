@@ -1,7 +1,8 @@
 import { messages } from '../i18n';
 import { useEffect, useMemo, useRef } from 'react';
-import { Target } from 'lucide-react';
-import { countText, readingMinutes, type TextCounts } from '../lib/writingStats';
+import { Link2, Target } from 'lucide-react';
+import { MenuButton } from './MenuButton';
+import { textStats, type TextCounts } from '../lib/writingStats';
 
 /** Word, character, and reading-time counts, the selection's counts, and a word goal. */
 export function StatusBar({
@@ -11,6 +12,8 @@ export function StatusBar({
   onGoal,
   editing,
   onEditing,
+  backlinks,
+  onOpen,
 }: {
   content: string;
   selection: TextCounts | null;
@@ -18,9 +21,12 @@ export function StatusBar({
   onGoal: (goal: number | null) => void;
   editing: boolean;
   onEditing: (editing: boolean) => void;
+  /** Documents that link to this one. */
+  backlinks: { id: string; name: string }[];
+  onOpen: (id: string) => void;
 }) {
-  const counts = useMemo(() => countText(content), [content]);
-  const minutes = useMemo(() => readingMinutes(content), [content]);
+  const counts = useMemo(() => textStats(content), [content]);
+  const minutes = counts.minutes;
   const lines = useMemo(() => content.split('\n').length, [content]);
   const popover = useRef<HTMLFormElement>(null);
   const reached = goal !== null && counts.words >= goal;
@@ -127,7 +133,26 @@ export function StatusBar({
           )}
         </span>
       </span>
-      <span className="keyboard-hint">{messages.ctrlKCommands}</span>
+      <span className="statusbar-end">
+        {backlinks.length > 0 && (
+          <MenuButton
+            label={messages.backlinks(backlinks.length)}
+            icon={
+              <>
+                <Link2 size={12} aria-hidden="true" />
+                {messages.backlinks(backlinks.length)}
+              </>
+            }
+            className="goal-button backlinks-button"
+            floating
+            items={backlinks.map((doc) => ({
+              label: doc.name || messages.untitledMd,
+              run: () => onOpen(doc.id),
+            }))}
+          />
+        )}
+        <span className="keyboard-hint">{messages.ctrlKCommands}</span>
+      </span>
     </footer>
   );
 }

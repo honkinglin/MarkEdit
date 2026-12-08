@@ -1,3 +1,4 @@
+import { renameLinks } from '../lib/docLinks';
 import { messages } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DRAFT_KEY } from '../lib/draft';
@@ -327,6 +328,22 @@ export function useWorkspace(initialId: string | null = null) {
           if (id === current.current?.id) select(next);
         }
       }),
+    /** After a rename: points [[links]] to `from` at `to` in every document; resolves to the count. */
+    relink: async (from: string, to: string) => {
+      let count = 0;
+      const ok = await action(async (repo) => {
+        for (const stored of await repo.list()) {
+          if (stored.deletedAt !== null) continue;
+          const doc = stored.id === current.current?.id ? current.current : stored;
+          const renamed = renameLinks(doc.content, from, to);
+          if (renamed.count === 0) continue;
+          count += renamed.count;
+          const saved = await repo.save({ ...doc, content: renamed.text });
+          if (saved.id === current.current?.id) select(saved);
+        }
+      });
+      return ok ? count : null;
+    },
     /** Moves documents to the trash; opens another document if the open one went. */
     removeMany: (ids: readonly string[]) =>
       action(async (repo) => {

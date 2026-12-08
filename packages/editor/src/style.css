@@ -2,7 +2,7 @@
   --bg: #fff;
   --canvas: #fbfbf9;
   --text: #293932;
-  --muted: #7d867f;
+  --muted: #626964;
   --line: #e6e9e3;
   --hover: #e9eee7;
   --accent: #326c52;
@@ -18,7 +18,7 @@
   --bg: #1d2522;
   --canvas: #19201d;
   --text: #d6e2d9;
-  --muted: #9aa79f;
+  --muted: #9eaba3;
   --line: #334139;
   --hover: #2b3c31;
   --accent: #8bc5a6;
@@ -151,8 +151,11 @@
 .markedit .cm-gutters {
   background: transparent !important;
   border: 0 !important;
-  color: #aeb7ad !important;
+  color: #707670 !important;
   min-width: 42px;
+}
+.markedit[data-theme='dark'] .cm-gutters {
+  color: #828e87 !important;
 }
 .markedit .cm-content {
   padding: 0 10px !important;

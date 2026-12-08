@@ -26,6 +26,10 @@
 - Document tags with filter chips, pinned documents, and sorting by edit time, name, or creation time. Tags and pins are kept in backups; changing them does not count as an edit.
 - Select mode in the sidebar: tag, pin, export (.zip), or trash several documents at once.
 - `[[Name]]` / `[[Name|label]]` links between documents, completed after `[[` in the editor and opened from the preview.
+- Backlinks: the status bar lists documents that link to the open one. Renaming a document offers to update `[[links]]` to it across the library (custom labels are kept; version history keeps the previous text).
+- Accessibility: secondary text and line numbers meet WCAG AA contrast in both themes, preview task checkboxes are labelled, and an axe scan of the main screens and dialogs runs in the end-to-end tests.
+- Long documents: the preview waits for a longer pause before re-rendering as documents grow (about 1.2 s at 1 MB), and word counts follow the preview instead of every keystroke. Typing latency in a 1 MB document dropped from about 48 ms to 16 ms per key.
+- Phones: the formatting toolbar sits above the on-screen keyboard while typing, the page stays inside the visible area on iOS and Android, and tapping a format button no longer closes the keyboard.
 - Smaller first load (about 10 KB less gzipped JavaScript): the preview parses GFM and math without bundling Markdown serializers, and the share, storage, and tag dialogs load on first use (precached, so they still open offline).
 - Fixed: edits made in the last moment before closing or reloading the page could be lost while autosave was pending. Unsaved text is now kept synchronously and restored on the next visit (as a separate copy if the document changed elsewhere); the leave-page prompt only appears if it cannot be kept.
 - Fixed: Safari could announce “a new version is available” on the very first visit, which also hid the backup reminder.

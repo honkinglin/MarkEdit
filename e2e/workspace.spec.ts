@@ -692,3 +692,61 @@ test('[[links]] complete document names and open the linked document', async ({
   await expect(name).toHaveValue('Roadmap.md');
   await expect(page).toHaveURL(roadmap);
 });
+
+test('backlinks list linking documents, and renaming offers to update links', async ({
+  page,
+  isMobile,
+}) => {
+  await ready(page);
+  const name = page.getByRole('textbox', { name: 'Document name' });
+  await command(page, 'New document');
+  await name.fill('Roadmap.md');
+  await command(page, 'Save current document');
+  await expect(page.getByText('Document saved', { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(name).toHaveValue('Getting started.md');
+  await replaceMarkdown(page, 'Markdown source', 'See [[Roadmap]] soon.');
+  await command(page, 'Save current document');
+
+  await showView(page, 'Preview', isMobile);
+  await page.getByRole('link', { name: 'Roadmap', exact: true }).click();
+  await expect(name).toHaveValue('Roadmap.md');
+  await page.getByRole('button', { name: '1 backlink' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Getting started.md' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await name.fill('Plan 2027.md');
+  await name.press('Enter');
+  await expect(page.getByText('1 link in 1 document still points to “Roadmap.md”.')).toBeVisible();
+  await page.getByRole('button', { name: 'Update links' }).click();
+  await expect(page.getByText('Updated 1 link.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '1 backlink' })).toBeVisible();
+
+  await page.getByRole('button', { name: '1 backlink' }).click();
+  await page.getByRole('menuitem', { name: 'Getting started.md' }).click();
+  await expect(name).toHaveValue('Getting started.md');
+  await showView(page, 'Edit', isMobile);
+  await expect(page.getByRole('textbox', { name: 'Markdown source' })).toContainText(
+    'See [[Plan 2027]] soon.',
+  );
+});
+
+test('on phones the formatting toolbar sits above the keyboard', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'The on-screen keyboard is a phone feature.');
+  await ready(page);
+  const size = page.viewportSize()!;
+  const source = page.getByRole('textbox', { name: 'Markdown source' });
+  const toolbar = page.getByRole('group', { name: 'Text formatting' });
+  await source.click();
+  // Chrome for Android shrinks the page while the keyboard is open.
+  await page.setViewportSize({ width: size.width, height: 420 });
+  await expect(page.locator('.app')).toHaveClass(/keyboard-open/);
+  const box = (await toolbar.boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(420 - 2);
+  expect(box.y + box.height).toBeLessThanOrEqual(420 + 1);
+  await expect(page.getByRole('textbox', { name: 'Document name' })).toBeInViewport();
+
+  await page.setViewportSize(size);
+  await expect(page.locator('.app')).not.toHaveClass(/keyboard-open/);
+  expect((await toolbar.boundingBox())!.y).toBeLessThan(200);
+});

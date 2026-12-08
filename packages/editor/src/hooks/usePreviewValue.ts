@@ -7,7 +7,9 @@ export function usePreviewValue(value: string, documentId?: string) {
   const large = value.length > 30_000;
   useEffect(() => {
     if (!large) return;
-    const timer = setTimeout(() => setSnapshot({ value, documentId }), 180);
+    // Wait for a longer pause as documents grow: about 180 ms at 100 KB, 1.2 s at 1 MB.
+    const delay = Math.min(1500, Math.max(180, value.length / 850));
+    const timer = setTimeout(() => setSnapshot({ value, documentId }), delay);
     return () => clearTimeout(timer);
   }, [value, documentId, large]);
   return useDeferredValue(large && snapshot.documentId === documentId ? snapshot.value : value);

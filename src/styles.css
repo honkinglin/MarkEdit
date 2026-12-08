@@ -75,7 +75,7 @@ button:disabled {
   --canvas: #fbfbf9;
   --sidebar: #f3f4ef;
   --text: #293932;
-  --muted: #7d867f;
+  --muted: #626964;
   --line: #e6e9e3;
   --hover: #e9eee7;
   --accent: #326c52;
@@ -83,7 +83,8 @@ button:disabled {
   --shadow: 0 12px 40px #1a2b2224;
   --topbar-height: 52px;
   display: flex;
-  height: 100dvh;
+  /* Follows the visible area while a phone keyboard is open (see useSoftKeyboard). */
+  height: var(--app-height, 100dvh);
   min-height: 420px;
   color: var(--text);
   background: var(--canvas);
@@ -93,7 +94,7 @@ button:disabled {
   --canvas: #19201d;
   --sidebar: #151d19;
   --text: #d6e2d9;
-  --muted: #9aa79f;
+  --muted: #9eaba3;
   --line: #334139;
   --hover: #2b3c31;
   --accent: #8bc5a6;
@@ -757,11 +758,11 @@ body.resizing .pane-splitter {
 .cm-gutters {
   background: transparent !important;
   border: 0 !important;
-  color: #aeb7ad !important;
+  color: #707670 !important;
   min-width: 42px;
 }
 .dark .cm-gutters {
-  color: #5e6d64 !important;
+  color: #828e87 !important;
 }
 .cm-content {
   padding: 0 10px !important;
@@ -985,6 +986,11 @@ body.resizing .pane-splitter {
 .goal-anchor {
   position: relative;
   margin-left: 10px;
+}
+.statusbar-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .goal-button {
   display: inline-flex;
@@ -1789,4 +1795,14 @@ body.resizing .pane-splitter {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* While typing on a phone, formatting sits just above the keyboard. */
+.keyboard-open .format-toolbar {
+  order: 1;
+  border-bottom: 0;
+  border-top: 1px solid var(--line);
+}
+.keyboard-open .statusbar {
+  display: none;
 }

@@ -9,7 +9,10 @@ const cpuRate = Number(process.argv[3] ?? 1);
 if (!Number.isFinite(cpuRate) || cpuRate < 1 || cpuRate > 6)
   throw new Error('CPU rate must be between 1 and 6.');
 if (!/^[a-z0-9-]+$/i.test(label)) throw new Error('Use an alphanumeric report label.');
-const source = await readFile('.benchmarks/100kb.md', 'utf8');
+// Optional fourth argument: another fixture. Its first line must be a `# ` heading.
+const fixture = process.argv[4] ?? '.benchmarks/100kb.md';
+const source = await readFile(fixture, 'utf8');
+const title = source.split('\n', 1)[0].replace(/^#\s+/, '');
 const server = await preview({ preview: { host: '127.0.0.1', port: 4175, strictPort: true } });
 let browser;
 try {
@@ -35,8 +38,10 @@ try {
   await input.click();
   await input.press('ControlOrMeta+a');
   await page.keyboard.insertText(source);
-  await page.waitForFunction(() =>
-    document.querySelector('.markdown-body h1')?.textContent?.includes('100KB'),
+  await page.waitForFunction(
+    (title) => document.querySelector('.markdown-body h1')?.textContent?.includes(title),
+    title,
+    { timeout: 120_000 },
   );
   await page.waitForTimeout(500);
   await page.evaluate(() => {
@@ -109,6 +114,7 @@ try {
   const report = {
     label,
     fixture: {
+      file: fixture,
       bytes: Buffer.byteLength(source),
       sha256: createHash('sha256').update(source).digest('hex'),
     },

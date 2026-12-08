@@ -60,7 +60,7 @@ code { font-family: SFMono-Regular, Consolas, 'Liberation Mono', monospace; font
 pre { background: #f6f7f4; border: 1px solid #e6e9e3; border-radius: 7px; padding: 14px 16px; overflow: auto; line-height: 1.6; font-size: 14px; }
 .code-block { border: 1px solid #e6e9e3; border-radius: 7px; overflow: hidden; }
 .code-block pre { margin: 0; border: 0; border-radius: 0; }
-.code-caption { padding: 4px 12px; background: #f3f4ef; color: #7d867f; font-size: 12px; border-bottom: 1px solid #e6e9e3; }
+.code-caption { padding: 4px 12px; background: #f3f4ef; color: #626964; font-size: 12px; border-bottom: 1px solid #e6e9e3; }
 table { border-collapse: collapse; width: 100%; font-size: 0.95em; }
 th, td { border: 1px solid #e6e9e3; padding: 7px 12px; text-align: left; }
 th { background: #fbfbf9; }

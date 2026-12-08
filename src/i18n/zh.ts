@@ -90,6 +90,12 @@ export const zh = {
   sharedCopySaved: '已将副本保存到你的文档',
   installApp: '安装应用',
   newVersionAvailable: 'MarkEdit 有新版本可用。',
+  relinkOffer: (links: number, documents: number, name: string) =>
+    `${documents.toLocaleString('zh-CN')} 篇文档中有 ${links.toLocaleString('zh-CN')} 处链接仍指向“${name}”。`,
+  keepLinks: '保持不变',
+  updateLinks: '更新链接',
+  linksUpdated: (count: number) => `已更新 ${count.toLocaleString('zh-CN')} 处链接。`,
+  backlinks: (count: number) => `${count.toLocaleString('zh-CN')} 处反向链接`,
   later: '稍后',
   reloadToUpdate: '重新加载',
   documentNotFound: '该文档已不可用。它可能已被删除，或者链接来自另一个浏览器。',

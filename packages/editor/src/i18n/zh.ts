@@ -64,6 +64,8 @@ export const zh = {
   strikethroughText: '删除的文字',
   orderedList: '有序列表',
   taskList: '任务列表',
+  taskDone: '已完成任务',
+  taskOpen: '未完成任务',
   taskItem: '任务',
   inlineCode: '行内代码',
   inlineCodeText: '代码',

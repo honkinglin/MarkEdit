@@ -48,7 +48,7 @@ import type { EditorView } from '@codemirror/view';
 import { editTable, tableEdits, writingExtensions } from './lib/editorExtensions';
 import type { CursorInfo } from './lib/editorExtensions';
 import { readGoals, writeGoals } from './lib/writingStats';
-import { linkDocuments } from './lib/docLinks';
+import { linkName, linkDocuments, linksTo, renameLinks } from './lib/docLinks';
 import { HistoryPanel } from './components/HistoryPanel';
 import { SharedView } from './components/SharedView';
 import type { IncomingShare } from './components/SharedView';
@@ -60,6 +60,7 @@ import { MenuButton } from './components/MenuButton';
 import type { MenuEntry } from './components/MenuButton';
 import { MAX_RATIO, MIN_RATIO, PaneSplitter } from './components/PaneSplitter';
 import { usePreviewValue } from './hooks/usePreviewValue';
+import { useSoftKeyboard } from './hooks/useSoftKeyboard';
 import { useScrollSync } from './hooks/useScrollSync';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useMediaQuery } from './hooks/useMediaQuery';
@@ -129,6 +130,7 @@ export default function App() {
   const [ratio, setRatio] = useState(preferences.ratio);
   const [typewriter, setTypewriter] = useState(preferences.typewriter);
   const narrow = useMediaQuery(NARROW_QUERY);
+  const keyboard = useSoftKeyboard(narrow);
   const [mode, setMode] = useState<Mode>(() =>
     window.matchMedia(NARROW_QUERY).matches ? 'edit' : 'split',
   );
@@ -144,6 +146,14 @@ export default function App() {
   const shareMounted = useOpened(sharing);
   const [backupState, setBackupState] = useState(() => readBackupState());
   const [update, setUpdate] = useState<(() => void) | null>(null);
+  // A rename that left [[links]] pointing at the old name.
+  const [relinkOffer, setRelinkOffer] = useState<{
+    from: string;
+    to: string;
+    links: number;
+    documents: number;
+  } | null>(null);
+  const nameAtFocus = useRef('');
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [incoming, setIncoming] = useState<IncomingShare | null>(() =>
     shareData() ? { status: 'loading' } : null,
@@ -229,6 +239,18 @@ export default function App() {
     [typewriter],
   );
   // [[Name]] links to other documents become real links in the preview.
+  const activeName = active?.name;
+  const activeId = active?.id;
+  const backlinks = useMemo(
+    () =>
+      activeName
+        ? documents.filter(
+            (doc) =>
+              doc.deletedAt === null && doc.id !== activeId && linksTo(doc.content, activeName),
+          )
+        : [],
+    [documents, activeId, activeName],
+  );
   const linkedPreview = useMemo(() => linkDocuments(preview, documents), [preview, documents]);
   const [goals, setGoals] = useState(readGoals);
   const [goalEditor, setGoalEditor] = useState(false);
@@ -425,6 +447,36 @@ export default function App() {
   async function run(promise: Promise<boolean>, message: string) {
     if (await promise) notify(message);
   }
+  /** After the title field loses focus: offer to update links to the old name. */
+  function offerRelink(id: string, name: string) {
+    // A pending offer keeps its original name through further renames.
+    const from = relinkOffer?.from ?? nameAtFocus.current;
+    const open = documents.filter((doc) => doc.deletedAt === null);
+    const stillNamed = open.some((doc) => doc.id !== id && linkName(doc.name) === linkName(from));
+    if (!linkName(from) || linkName(from) === linkName(name) || stillNamed) {
+      setRelinkOffer(null);
+      return;
+    }
+    let links = 0;
+    let linking = 0;
+    for (const doc of open) {
+      const count = renameLinks(
+        doc.id === id ? (active?.content ?? '') : doc.content,
+        from,
+        name,
+      ).count;
+      links += count;
+      if (count) linking += 1;
+    }
+    setRelinkOffer(links ? { from, to: name, links, documents: linking } : null);
+  }
+  async function relink() {
+    if (!relinkOffer) return;
+    const { from, to } = relinkOffer;
+    setRelinkOffer(null);
+    const count = await workspace.relink(from, to);
+    if (count !== null) notify(messages.linksUpdated(count));
+  }
   function create() {
     protectStorage();
     if (narrow) setSidebar(false);
@@ -447,7 +499,7 @@ export default function App() {
     downloadText(markdownFilename(active.name), active.content);
     notify(messages.markdownExported);
   }
-  const hasLocalImages = !!active && assetPaths(active.content).length > 0;
+  const hasLocalImages = useMemo(() => assetPaths(preview).length > 0, [preview]);
   const baseName = active ? markdownFilename(active.name).replace(/\.md$/i, '') : '';
   async function renderedArticle() {
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -828,7 +880,9 @@ export default function App() {
   ];
 
   return (
-    <div className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}`}>
+    <div
+      className={`app ${dark ? 'dark' : ''} ${focus ? 'focus-mode' : ''}${keyboard ? ' keyboard-open' : ''}`}
+    >
       {sidebar && !focus && (
         <>
           {narrow && (
@@ -882,8 +936,14 @@ export default function App() {
                   disabled={busy}
                   spellCheck={false}
                   onChange={(event) => workspace.edit({ name: event.target.value })}
+                  onFocus={() => (nameAtFocus.current = active.name)}
+                  onBlur={() => offerRelink(active.id, active.name)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter') editor.current?.focus();
+                    if (event.key !== 'Enter') return;
+                    const field = event.currentTarget;
+                    editor.current?.focus();
+                    // The editor is hidden in the phone preview: still finish the rename.
+                    if (document.activeElement === field) field.blur();
                   }}
                   maxLength={120}
                 />
@@ -1135,12 +1195,15 @@ export default function App() {
               )}
             </div>
             <StatusBar
-              content={active.content}
+              // Counted from the preview text, which lags behind typing in long documents.
+              content={preview}
               selection={cursor.selection}
               goal={goals[active.id] ?? null}
               onGoal={setGoal}
               editing={goalEditor}
               onEditing={setGoalEditor}
+              backlinks={backlinks}
+              onOpen={openDocument}
             />
           </>
         ) : (
@@ -1173,7 +1236,18 @@ export default function App() {
             </button>
           </div>
         )}
-        {!update && reminder && (
+        {!update && relinkOffer && (
+          <div className="update-banner" role="status">
+            {messages.relinkOffer(relinkOffer.links, relinkOffer.documents, relinkOffer.from)}
+            <button className="text-button" onClick={() => setRelinkOffer(null)}>
+              {messages.keepLinks}
+            </button>
+            <button className="export-button" disabled={busy} onClick={() => void relink()}>
+              {messages.updateLinks}
+            </button>
+          </div>
+        )}
+        {!update && !relinkOffer && reminder && (
           <div className="update-banner backup-reminder" role="status">
             {reminder.never
               ? messages.backupReminderNever

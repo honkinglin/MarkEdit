@@ -27,20 +27,11 @@ function index(documents: readonly Linkable[]) {
   return byName;
 }
 
-function replaceLinks(text: string, byName: Map<string, string>) {
-  return text.replace(LINK, (match, target: string, label?: string) => {
-    const id = byName.get(linkName(target));
-    if (!id) return match;
-    const text = (label ?? target).trim().replace(/([[\]\\])/g, '\\$1');
-    return `[${text}](#/doc/${id})`;
-  });
-}
+type LinkReplacer = (match: string, target: string, label: string | undefined) => string;
 
-/** Rewrites resolvable [[links]] outside code; unknown names stay as written. Line count is kept. */
-export function linkDocuments(markdown: string, documents: readonly Linkable[]) {
+/** Applies `replace` to every [[link]] outside fenced and inline code. Line count is kept. */
+function mapLinks(markdown: string, replace: LinkReplacer) {
   if (!markdown.includes('[[')) return markdown;
-  const byName = index(documents);
-  if (byName.size === 0) return markdown;
   let fence: string | null = null;
   return markdown
     .split('\n')
@@ -55,10 +46,54 @@ export function linkDocuments(markdown: string, documents: readonly Linkable[]) 
       // Leave inline code spans alone.
       return line
         .split(/(`+[^`]*?`+)/)
-        .map((part, position) => (position % 2 ? part : replaceLinks(part, byName)))
+        .map((part, position) =>
+          position % 2
+            ? part
+            : part.replace(LINK, (match, target: string, label?: string) =>
+                replace(match, target, label),
+              ),
+        )
         .join('');
     })
     .join('\n');
+}
+
+/** Rewrites resolvable [[links]] outside code; unknown names stay as written. Line count is kept. */
+export function linkDocuments(markdown: string, documents: readonly Linkable[]) {
+  if (!markdown.includes('[[')) return markdown;
+  const byName = index(documents);
+  if (byName.size === 0) return markdown;
+  return mapLinks(markdown, (match, target, label) => {
+    const id = byName.get(linkName(target));
+    if (!id) return match;
+    const text = (label ?? target).trim().replace(/([[\]\\])/g, '\\$1');
+    return `[${text}](#/doc/${id})`;
+  });
+}
+
+/** Whether the Markdown links to a document called `name`. */
+export function linksTo(markdown: string, name: string) {
+  const wanted = linkName(name);
+  if (!wanted || !markdown.includes('[[')) return false;
+  let found = false;
+  mapLinks(markdown, (match, target) => {
+    if (linkName(target) === wanted) found = true;
+    return match;
+  });
+  return found;
+}
+
+/** Points links to `from` at `to` instead; custom labels are kept. */
+export function renameLinks(markdown: string, from: string, to: string) {
+  const wanted = linkName(from);
+  const target = displayName(to);
+  let count = 0;
+  const text = mapLinks(markdown, (match, written, label) => {
+    if (linkName(written) !== wanted) return match;
+    count += 1;
+    return label === undefined ? `[[${target}]]` : `[[${target}|${label}]]`;
+  });
+  return { text, count };
 }
 
 /** Completes document names after [[, closing the link if the editor has not already. */

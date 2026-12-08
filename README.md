@@ -49,7 +49,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 - **Tags and pins.** Tag documents from a row's ⋯ menu and filter the sidebar with tag chips; pinned documents stay at the top. Tags and pins travel with backups.
 - **Sort** by recently edited, name, or recently created; the choice is remembered.
 - **Bulk actions.** Select several documents to tag, pin, export as a .zip, or move to the trash at once.
-- **Link documents.** Type `[[` for a list of document names; `[[Name]]` or `[[Name|label]]` becomes a link in the preview that opens that document.
+- **Link documents.** Type `[[` for a list of document names; `[[Name]]` or `[[Name|label]]` becomes a link in the preview that opens that document. The status bar lists documents that link to the open one, and renaming a document offers to update links to it.
 
 ### Writing aids
 
@@ -57,6 +57,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 - **Tables without counting pipes.** In a table, Tab and Shift Tab move between cells and keep the columns aligned (wide CJK characters included); Tab in the last cell adds a row. Enter adds a row below, and Enter on an empty last row leaves the table. The command menu can also format a table and insert or delete rows and columns.
 - **Know where you are.** The status bar counts words (each CJK character counts as one), characters, lines, and reading time, and counts the selection when there is one. Set a per-document word goal from the target icon.
 - **Typewriter scrolling** keeps the line you are writing in the middle of the editor. Turn it on from the More menu or the command menu.
+- **On phones**, the formatting toolbar moves just above the on-screen keyboard while you type.
 
 ### Words, code, formulas, and diagrams
 
@@ -136,7 +137,7 @@ The workspace and reusable editor have typed English and Chinese catalogs. The R
 - **Clear boundaries:** the workspace owns document lifecycle, the editor owns editing transactions, and the preview owns rendering. Reusable components are packaged independently.
 - **Explicit contracts:** strict TypeScript, React peer dependencies, ESM output, type declarations, and scoped styles.
 - **On-demand extensions:** formulas, diagrams, and highlighting load separately. Large-document preview updates are coalesced while source editing responds independently.
-- **Reproducible checks:** unit tests exercise storage, editing, safety, and component state; Playwright tests cover the workspace and an application consuming the actual tarball.
+- **Reproducible checks:** unit tests exercise storage, editing, safety, and component state; Playwright tests cover the workspace and an application consuming the actual tarball, and scan the main screens for WCAG 2.1 AA issues with axe in both themes.
 
 The browser suite covers Chromium, Firefox, WebKit, and a mobile viewport. See the [validation record](project/VALIDATION.md) for environments and coverage limits, and the CI badge above for the latest remote result.
 

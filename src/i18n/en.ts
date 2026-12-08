@@ -94,6 +94,14 @@ export const en = {
   sharedCopySaved: 'Saved a copy to your documents',
   installApp: 'Install app',
   newVersionAvailable: 'A new version of MarkEdit is available.',
+  relinkOffer: (links: number, documents: number, name: string) =>
+    `${links.toLocaleString('en')} ${links === 1 ? 'link' : 'links'} in ${documents.toLocaleString('en')} ${documents === 1 ? 'document' : 'documents'} ${links === 1 ? 'still points' : 'still point'} to “${name}”.`,
+  keepLinks: 'Leave them',
+  updateLinks: 'Update links',
+  linksUpdated: (count: number) =>
+    `Updated ${count.toLocaleString('en')} ${count === 1 ? 'link' : 'links'}.`,
+  backlinks: (count: number) =>
+    `${count.toLocaleString('en')} ${count === 1 ? 'backlink' : 'backlinks'}`,
   later: 'Later',
   reloadToUpdate: 'Reload',
   documentNotFound:

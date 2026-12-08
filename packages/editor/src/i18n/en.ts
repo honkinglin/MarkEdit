@@ -54,6 +54,8 @@ export const en = {
   strikethroughText: 'Struck text',
   orderedList: 'Numbered list',
   taskList: 'Task list',
+  taskDone: 'Done task',
+  taskOpen: 'Open task',
   taskItem: 'Task',
   inlineCode: 'Inline code',
   inlineCodeText: 'code',

@@ -11,7 +11,7 @@ import {
 } from '@codemirror/autocomplete';
 import { writingExtensions } from './editorExtensions';
 import type { Completion } from '@codemirror/autocomplete';
-import { documentLinkCompletions, linkDocuments } from './docLinks';
+import { documentLinkCompletions, linkDocuments, linksTo, renameLinks } from './docLinks';
 
 const docs = [
   { id: 'a1', name: 'Roadmap.md', deletedAt: null },
@@ -97,5 +97,20 @@ describe('documentLinkCompletions', () => {
 
   it('stays quiet outside a link', () => {
     expect(complete('plain [text|').result).toBeNull();
+  });
+});
+
+describe('renaming', () => {
+  it('finds links to a name, ignoring case, extension, and code', () => {
+    expect(linksTo('See [[roadmap.md]]', 'Roadmap.md')).toBe(true);
+    expect(linksTo('`[[Roadmap]]` and [[Other]]', 'Roadmap.md')).toBe(false);
+  });
+
+  it('points links at the new name, keeping labels and code as written', () => {
+    const source = '[[Roadmap]], [[roadmap.md|the plan]]\n```\n[[Roadmap]]\n```\n[[Road]]';
+    expect(renameLinks(source, 'Roadmap.md', 'Plan 2027.md')).toEqual({
+      text: '[[Plan 2027]], [[Plan 2027|the plan]]\n```\n[[Roadmap]]\n```\n[[Road]]',
+      count: 2,
+    });
   });
 });
