@@ -68,7 +68,8 @@ import { useMediaQuery } from './hooks/useMediaQuery';
 import { routeDocumentId, useDocumentRoute } from './hooks/useDocumentRoute';
 import { useLocalFiles } from './hooks/useLocalFiles';
 import { useFileDrop } from './hooks/useFileDrop';
-import { ShareDialog, StorageDialog, useOpened } from './components/lazyDialogs';
+import { CompareDialog, ShareDialog, StorageDialog, useOpened } from './components/lazyDialogs';
+import type { CompareAction } from './components/CompareDialog';
 import {
   SNOOZE,
   backupReminder,
@@ -145,6 +146,11 @@ export default function App() {
   const [storageOpen, setStorageOpen] = useState(false);
   const storageMounted = useOpened(storageOpen);
   const shareMounted = useOpened(sharing);
+  /** What the comparison dialog shows: a version of the open document, or another document. */
+  const [compare, setCompare] = useState<{ kind: 'version' | 'document'; id: string } | null>(null);
+  const compareMounted = useOpened(compare !== null);
+  /** The latest sync conflict: this device's copy and the other version's Dropbox file. */
+  const [syncConflict, setSyncConflict] = useState<{ id: string; fileId: string } | null>(null);
   const [backupState, setBackupState] = useState(() => readBackupState());
   const [update, setUpdate] = useState<(() => void) | null>(null);
   // A rename that left [[links]] pointing at the old name.
@@ -290,8 +296,64 @@ export default function App() {
     unlinkSync: workspace.unlinkSync,
     onReport: (report) => {
       if (report.conflicts.length) notify(messages.syncConflicts(report.conflicts.join(', ')));
+      if (report.conflictPairs.length) setSyncConflict(report.conflictPairs.at(-1)!);
     },
   });
+  const conflictPair = (() => {
+    if (!syncConflict) return null;
+    const mine = documents.find((doc) => doc.id === syncConflict.id && doc.deletedAt === null);
+    const theirs = documents.find(
+      (doc) => doc.sync?.fileId === syncConflict.fileId && doc.deletedAt === null,
+    );
+    return mine && theirs ? { mine, theirs } : null;
+  })();
+  // The dialog keeps showing its last content while it closes.
+  const lastCompare = useRef<{
+    title: string;
+    otherLabel: string;
+    other: string;
+    actions: CompareAction[];
+  } | null>(null);
+  const compareView = (() => {
+    if (!compare || !active) return lastCompare.current;
+    if (compare.kind === 'version') {
+      const snapshot = active.snapshots.find((entry) => entry.id === compare.id);
+      if (!snapshot) return lastCompare.current;
+      return (lastCompare.current = {
+        title: messages.compareVersionTitle,
+        otherLabel: messages.compareVersionLabel(
+          new Date(snapshot.createdAt).toLocaleString(language === 'zh' ? 'zh-CN' : 'en'),
+        ),
+        other: snapshot.content,
+        actions: [
+          {
+            label: messages.restoreThisVersion,
+            run: () => {
+              setCompare(null);
+              void run(workspace.restoreVersion(snapshot.id), messages.versionRestored);
+            },
+          },
+        ],
+      });
+    }
+    const other = documents.find((doc) => doc.id === compare.id && doc.deletedAt === null);
+    if (!other || other.id === active.id) return lastCompare.current;
+    return (lastCompare.current = {
+      title: messages.compareTitle(other.name),
+      otherLabel: `“${other.name}”`,
+      other: other.content,
+      actions: [
+        {
+          label: messages.compareTrashOther(other.name),
+          danger: true,
+          run: () => {
+            setCompare(null);
+            void run(workspace.removeMany([other.id]), messages.documentTrashed);
+          },
+        },
+      ],
+    });
+  })();
   const syncOn = sync.state.status !== 'off' && sync.state.status !== 'unavailable';
   const syncBadge = !syncOn
     ? null
@@ -946,6 +1008,7 @@ export default function App() {
               )
             }
             onExport={(ids) => void exportDocuments(ids)}
+            onCompare={(id) => setCompare({ kind: 'document', id })}
             syncBadge={syncBadge}
             onOpenStorage={() => setStorageOpen(true)}
             onClose={() => setSidebar(false)}
@@ -1226,6 +1289,7 @@ export default function App() {
                       onRestore={(id) =>
                         void run(workspace.restoreVersion(id), messages.versionRestored)
                       }
+                      onCompare={(id) => setCompare({ kind: 'version', id })}
                     />
                   )}
                 </aside>
@@ -1273,7 +1337,26 @@ export default function App() {
             </button>
           </div>
         )}
-        {!update && relinkOffer && (
+        {!update && conflictPair && (
+          <div className="update-banner" role="status">
+            {messages.syncConflictBanner(conflictPair.theirs.name)}
+            <button className="text-button" onClick={() => setSyncConflict(null)}>
+              {messages.later}
+            </button>
+            <button
+              className="export-button"
+              onClick={() => {
+                // Open the version under the original name and compare it with this device's copy.
+                openDocument(conflictPair.theirs.id);
+                setCompare({ kind: 'document', id: conflictPair.mine.id });
+                setSyncConflict(null);
+              }}
+            >
+              {messages.compareAction}
+            </button>
+          </div>
+        )}
+        {!update && !conflictPair && relinkOffer && (
           <div className="update-banner" role="status">
             {messages.relinkOffer(relinkOffer.links, relinkOffer.documents, relinkOffer.from)}
             <button className="text-button" onClick={() => setRelinkOffer(null)}>
@@ -1284,7 +1367,7 @@ export default function App() {
             </button>
           </div>
         )}
-        {!update && !relinkOffer && reminder && (
+        {!update && !conflictPair && !relinkOffer && reminder && (
           <div className="update-banner backup-reminder" role="status">
             {reminder.never
               ? messages.backupReminderNever
@@ -1314,6 +1397,25 @@ export default function App() {
           {notice?.text}
         </div>
       </main>
+      {compareMounted && active && compareView && (
+        <Suspense fallback={null}>
+          <CompareDialog
+            open={compare !== null}
+            title={compareView.title}
+            otherLabel={compareView.otherLabel}
+            other={compareView.other}
+            current={active.content}
+            busy={busy}
+            actions={compareView.actions}
+            onApply={(content) => {
+              editor.current?.reconcile(content);
+              workspace.edit({ content });
+              notify(messages.compareChangeApplied);
+            }}
+            onClose={() => setCompare(null)}
+          />
+        </Suspense>
+      )}
       {storageMounted && (
         <Suspense fallback={null}>
           <StorageDialog

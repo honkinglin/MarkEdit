@@ -82,6 +82,10 @@ button:disabled {
   --active: #e3ebe0;
   --shadow: 0 12px 40px #1a2b2224;
   --topbar-height: 52px;
+  --diff-removed: #fbe9e3;
+  --diff-removed-text: #a8432a;
+  --diff-added: #e3f1e6;
+  --diff-added-text: #2a6b45;
   display: flex;
   /* Follows the visible area while a phone keyboard is open (see useSoftKeyboard). */
   height: var(--app-height, 100dvh);
@@ -100,6 +104,10 @@ button:disabled {
   --accent: #8bc5a6;
   --active: #2a4133;
   --shadow: 0 12px 40px #0008;
+  --diff-removed: #3e2723;
+  --diff-removed-text: #f0a58c;
+  --diff-added: #1f3a2a;
+  --diff-added-text: #93d3ad;
   color-scheme: dark;
 }
 
@@ -971,6 +979,108 @@ body.resizing .pane-splitter {
   font-size: 11px;
   padding: 4px 0;
 }
+.version-actions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
+
+/* Comparing the open document with a version or another document */
+.compare-dialog {
+  width: min(860px, calc(100vw - 28px));
+  max-height: 86dvh;
+}
+.compare-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.compare-legend .is-removed {
+  color: var(--diff-removed-text);
+}
+.compare-legend .is-added {
+  color: var(--diff-added-text);
+}
+.compare-legend [role='status'] {
+  margin-left: auto;
+}
+.compare-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.compare-line,
+.compare-sign,
+.compare-row code {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+}
+.compare-row {
+  display: flex;
+  min-width: max-content;
+}
+.compare-row code {
+  font: inherit;
+  white-space: pre;
+  padding-right: 12px;
+}
+.compare-line {
+  flex-shrink: 0;
+  width: 44px;
+  padding-right: 8px;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+}
+.compare-sign {
+  flex-shrink: 0;
+  width: 18px;
+  user-select: none;
+}
+.compare-row.is-removed {
+  background: var(--diff-removed);
+}
+.compare-row.is-added {
+  background: var(--diff-added);
+}
+.compare-row.is-removed .compare-sign {
+  color: var(--diff-removed-text);
+}
+.compare-row.is-added .compare-sign {
+  color: var(--diff-added-text);
+}
+.compare-row.is-skipped {
+  padding: 3px 0 3px 62px;
+  color: var(--muted);
+  border-block: 1px dashed var(--line);
+}
+.compare-change-bar {
+  position: sticky;
+  left: 0;
+  padding: 6px 8px 2px 62px;
+}
+.compare-revert {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 0;
+}
+.dialog-actions .text-button.is-danger {
+  color: #b14a2c;
+}
+.dark .dialog-actions .text-button.is-danger {
+  color: #ef9a7e;
+}
 
 /* Status, notices, errors */
 .statusbar {
@@ -1461,7 +1571,7 @@ body.resizing .pane-splitter {
   .export-label {
     display: none;
   }
-  .shared-topbar .export-button {
+  .topbar.shared-topbar .export-button {
     width: auto;
     height: auto;
     padding: 7px 10px;
@@ -1471,7 +1581,8 @@ body.resizing .pane-splitter {
     right: 8px;
     bottom: 36px;
   }
-  .export-button {
+  /* Only the top bar's Export menu becomes an icon; buttons in dialogs and banners keep their labels. */
+  .topbar .export-button {
     width: 32px;
     height: 32px;
     padding: 0;

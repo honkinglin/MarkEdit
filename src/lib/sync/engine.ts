@@ -57,6 +57,8 @@ export interface SyncReport {
   downloaded: number;
   /** Names of documents kept twice because both sides changed. */
   conflicts: string[];
+  /** For each conflict: this device's copy (a document id) and the other version (a Dropbox file id). */
+  conflictPairs: { id: string; fileId: string }[];
   removedRemote: number;
   trashedLocal: number;
 }
@@ -120,6 +122,7 @@ export async function syncOnce(
     uploaded: 0,
     downloaded: 0,
     conflicts: [],
+    conflictPairs: [],
     removedRemote: 0,
     trashedLocal: 0,
   };
@@ -250,6 +253,7 @@ export async function syncOnce(
       sync: link(remote, theirs),
     });
     report.conflicts.push(doc.name);
+    report.conflictPairs.push({ id: doc.id, fileId: remote.id });
   }
 
   // Documents that were never synced.

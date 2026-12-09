@@ -59,9 +59,11 @@ async function connect(page: Page, checkAccessibility = false) {
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Markdown source' })).toBeVisible();
   const storage = await openStorage(page);
+  const back = page.waitForURL(/[?&]state=/);
   await storage.getByRole('button', { name: 'Connect Dropbox' }).click();
-  // Dropbox sends the browser back; the app finishes connecting and syncs.
-  await expect(page).toHaveURL(/#\/doc\//);
+  // Dropbox sends the browser back; the app clears the sign-in parameters and syncs.
+  await back;
+  await expect(page).toHaveURL(/^[^?]*#\/doc\//);
   const again = await openStorage(page);
   await expect(again.getByText('Connected as writer@example.com')).toBeVisible();
   await expect(again.getByText(/Last synced/)).toBeVisible();
@@ -126,6 +128,40 @@ test('documents sync through Dropbox between two browsers', async ({
   await desktop.keyboard.press('Escape');
   await expect(desktopLibrary.getByText('Saved in this browser', { exact: false })).toBeVisible();
   expect(dropbox.paths()).toHaveLength(2);
+
+  // Both sides change the same document: both versions are kept and can be compared.
+  await laptop.bringToFront();
+  await laptop.getByRole('button', { name: 'Getting started.md', exact: true }).click();
+  await replaceMarkdown(laptop, 'Markdown source', '# Written on the laptop\n\nlaptop line');
+  dropbox.put('/Getting started.md', '# Written on the laptop\n\nphone line');
+  await laptop.keyboard.press('ControlOrMeta+k');
+  await laptop
+    .getByRole('combobox', { name: 'Search commands and documents' })
+    .fill('Sync with Dropbox now');
+  await laptop.getByRole('combobox', { name: 'Search commands and documents' }).press('Enter');
+  const banner = laptop.getByText('“Getting started.md” was changed here and on another device');
+  await expect(banner).toBeVisible({ timeout: 15_000 });
+  await laptop.getByRole('button', { name: 'Compare', exact: true }).click();
+  const compare = laptop.getByRole('dialog', {
+    name: 'Compare with “Getting started (conflicted copy).md”',
+  });
+  await expect(compare.getByText('Only in the other text: laptop line')).toBeAttached();
+  await expect(laptop.getByRole('textbox', { name: 'Document name' })).toHaveValue(
+    'Getting started.md',
+  );
+  // Keep the laptop's line, then drop the copy.
+  await compare.getByRole('button', { name: 'Use this part' }).click();
+  await expect(compare.getByRole('status')).toHaveText('No differences.');
+  await compare
+    .getByRole('button', { name: 'Move “Getting started (conflicted copy).md” to trash' })
+    .click();
+  await expect(library.getByRole('button', { name: /conflicted copy/ })).toHaveCount(0);
+  await expect
+    .poll(() => dropbox.text('/Getting started.md'), { timeout: 15_000 })
+    .toBe('# Written on the laptop\n\nlaptop line');
+  await expect
+    .poll(() => dropbox.paths(), { timeout: 15_000 })
+    .toEqual(['/From the phone.md', '/Getting started.md']);
 
   await laptopContext.close();
   await desktopContext.close();

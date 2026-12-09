@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAsset, putAsset } from '../lib/assets';
-import {
-  DropboxAuthError,
-  DropboxClient,
-  authorizationUrl,
-  completeAuthorization,
-} from '../lib/sync/dropbox';
 import type { DropboxTokens } from '../lib/sync/dropbox';
-import { SyncPausedError, syncOnce } from '../lib/sync/engine';
 import type { AssetStore, LocalChange, SyncDocument, SyncReport } from '../lib/sync/engine';
+
+/** The Dropbox client and sync engine, loaded on first use. */
+const session = () => import('../lib/sync/session');
 
 /**
  * Set at build time; without it the sync option is not offered. End-to-end tests
@@ -71,9 +67,7 @@ const assets: AssetStore = {
 };
 const redirectUri = () => `${window.location.origin}/`;
 
-function client(saved: Saved) {
-  return new DropboxClient(APP_KEY, saved.tokens, (tokens) => writeSaved({ tokens }));
-}
+const saveTokens = (tokens: DropboxTokens) => writeSaved({ tokens });
 
 /**
  * Keeps the library in step with a Dropbox app folder: after connecting, on
@@ -113,30 +107,25 @@ export function useSync({
     const saved = readSaved();
     if (!APP_KEY || !saved) return;
     setState((value) => ({ ...value, status: 'syncing' }));
-    try {
-      const report = await syncOnce(
-        client(saved),
-        { list: callbacks.current.syncDocuments, apply: callbacks.current.applySync },
-        assets,
-      );
+    const outcome = await session()
+      .then(({ run }) =>
+        run(
+          APP_KEY,
+          saved.tokens,
+          saveTokens,
+          { list: callbacks.current.syncDocuments, apply: callbacks.current.applySync },
+          assets,
+        ),
+      )
+      // The module itself could not load (offline before it was cached).
+      .catch(() => ({ ok: false as const, status: 'offline' as const, missing: undefined }));
+    if (outcome.ok) {
       const lastSyncedAt = Date.now();
       writeSaved({ lastSyncedAt });
       setState((value) => ({ ...value, status: 'synced', lastSyncedAt, missing: undefined }));
-      callbacks.current.onReport(report);
-    } catch (error) {
-      const status: SyncStatus =
-        error instanceof DropboxAuthError
-          ? 'reconnect'
-          : error instanceof SyncPausedError
-            ? 'paused'
-            : !navigator.onLine || error instanceof TypeError
-              ? 'offline'
-              : 'error';
-      setState((value) => ({
-        ...value,
-        status,
-        missing: error instanceof SyncPausedError ? error.missing : undefined,
-      }));
+      callbacks.current.onReport(outcome.report);
+    } else {
+      setState((value) => ({ ...value, status: outcome.status, missing: outcome.missing }));
     }
   }, []);
 
@@ -162,7 +151,8 @@ export function useSync({
     setState((value) => ({ ...value, status: 'connecting' }));
     void (async () => {
       try {
-        const result = await completeAuthorization(APP_KEY, redirectUri(), search);
+        const sync = await session();
+        const result = await sync.completeAuthorization(APP_KEY, redirectUri(), search);
         if (cancelled) return;
         window.history.replaceState(
           null,
@@ -176,10 +166,7 @@ export function useSync({
         // A new connection pairs documents afresh, by name and content.
         await callbacks.current.unlinkSync();
         writeSaved({ tokens: result.tokens, email: null, lastSyncedAt: null });
-        const saved = readSaved()!;
-        const account = await client(saved)
-          .account()
-          .catch(() => null);
+        const account = await sync.account(APP_KEY, result.tokens, saveTokens).catch(() => null);
         writeSaved({ email: account?.email ?? null });
         setState({ status: 'synced', email: account?.email ?? null, lastSyncedAt: null });
         await syncNow();
@@ -228,13 +215,22 @@ export function useSync({
   const connect = useCallback(async () => {
     if (!APP_KEY) return;
     setState((value) => ({ ...value, status: 'connecting' }));
-    window.location.assign(await authorizationUrl(APP_KEY, redirectUri(), window.location.hash));
+    try {
+      const { authorizationUrl } = await session();
+      window.location.assign(await authorizationUrl(APP_KEY, redirectUri(), window.location.hash));
+    } catch {
+      // Could not load the sync code (offline): nothing changed.
+      setState((value) => ({ ...value, status: readSaved() ? 'synced' : 'off' }));
+    }
   }, []);
 
   const disconnect = useCallback(async () => {
     const saved = readSaved();
     await running.current?.catch(() => undefined);
-    if (saved) await client(saved).revoke();
+    if (saved)
+      await session()
+        .then(({ revoke }) => revoke(APP_KEY, saved.tokens, saveTokens))
+        .catch(() => undefined);
     localStorage.removeItem(STORAGE_KEY);
     await callbacks.current.unlinkSync();
     setState({ status: 'off', email: null, lastSyncedAt: null });

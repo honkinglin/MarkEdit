@@ -143,6 +143,9 @@ describe('syncOnce', () => {
     expect(dropbox.text(doc.sync!.path)).toBe('v2 from laptop');
     expect(doc.name).toBe('Plan (conflicted copy).md');
     expect(laptop.byName('Plan.md')!.content).toBe('v2 from phone');
+    expect(report.conflictPairs).toEqual([
+      { id: doc.id, fileId: laptop.byName('Plan.md')!.sync!.fileId },
+    ]);
     expect(await laptop.sync()).toMatchObject({ uploaded: 0, downloaded: 0, conflicts: [] });
   });
 

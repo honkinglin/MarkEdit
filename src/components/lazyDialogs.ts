@@ -10,6 +10,9 @@ export const ShareDialog = lazy(() =>
 export const StorageDialog = lazy(() =>
   import('./StorageDialog').then((module) => ({ default: module.StorageDialog })),
 );
+export const CompareDialog = lazy(() =>
+  import('./CompareDialog').then((module) => ({ default: module.CompareDialog })),
+);
 export const TagDialog = lazy(() =>
   import('./TagDialog').then((module) => ({ default: module.TagDialog })),
 );

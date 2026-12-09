@@ -6,6 +6,7 @@ import {
   CheckSquare,
   FileArchive,
   FileText,
+  GitCompare,
   Leaf,
   MoreHorizontal,
   Pin,
@@ -45,6 +46,8 @@ interface Props {
   onOrganize: (ids: string[], update: (doc: DocumentRecord) => DocumentMeta) => void;
   onTrash: (ids: string[]) => void;
   onExport: (ids: string[]) => void;
+  /** Compares the open document with another one. */
+  onCompare: (id: string) => void;
   /** Replaces the "saved in this browser" note while Dropbox sync is on. */
   syncBadge?: string | null;
   onOpenStorage?: () => void;
@@ -61,6 +64,7 @@ export function DocumentSidebar({
   onOrganize,
   onTrash,
   onExport,
+  onCompare,
   syncBadge,
   onOpenStorage,
   onClose,
@@ -146,6 +150,9 @@ export function DocumentSidebar({
         run: () => togglePin([doc.id], !doc.pinned),
       },
       { label: messages.editTags, icon: Tag, disabled: busy, run: () => setTagging([doc.id]) },
+      ...(active && doc.id !== active.id
+        ? [{ label: messages.compareWithOpen, icon: GitCompare, run: () => onCompare(doc.id) }]
+        : []),
       {
         label: messages.selectDocuments,
         icon: CheckSquare,

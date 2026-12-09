@@ -36,7 +36,7 @@ The same editing capabilities are available as standalone React editor and previ
 
 MarkEdit stores documents in IndexedDB and saves as you type. If you close or reload the page before a save finishes, the unsaved text is restored on your next visit. Version snapshots, recoverable trash, and exportable backups help you recover and move your work.
 
-**Optional Dropbox sync.** Connect Dropbox in **Storage and backup** to keep documents and images in step across devices. Files are copied as plain `.md` files to `Apps/MarkEdit` in your Dropbox, straight from your browser; MarkEdit has no server and never sees them. When a document changed on both sides, both versions are kept. Sync needs an app key at build time; see [Dropbox sync setup](project/DROPBOX_SYNC.md).
+**Optional Dropbox sync.** Connect Dropbox in **Storage and backup** to keep documents and images in step across devices. Files are copied as plain `.md` files to `Apps/MarkEdit` in your Dropbox, straight from your browser; MarkEdit has no server and never sees them. When a document changed on both sides, both versions are kept, and a banner offers to compare them. Sync needs an app key at build time; see [Dropbox sync setup](project/DROPBOX_SYNC.md).
 
 Without sync, clearing site data deletes local documents, so export backups regularly. **Storage and backup** in the More menu shows whether the browser has agreed to keep your data, how much space is used, and when you last backed up; MarkEdit reminds you when a backup is overdue.
 
@@ -51,6 +51,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 - **Tags and pins.** Tag documents from a row's ⋯ menu and filter the sidebar with tag chips; pinned documents stay at the top. Tags and pins travel with backups.
 - **Sort** by recently edited, name, or recently created; the choice is remembered.
 - **Bulk actions.** Select several documents to tag, pin, export as a .zip, or move to the trash at once.
+- **Compare versions.** In Version history, compare any version with the current text line by line and take back individual changes, or restore the whole version. A document's ⋯ menu compares it with the open document, for example to merge two copies.
 - **Link documents.** Type `[[` for a list of document names; `[[Name]]` or `[[Name|label]]` becomes a link in the preview that opens that document. The status bar lists documents that link to the open one, and renaming a document offers to update links to it.
 
 ### Writing aids

@@ -52,11 +52,15 @@ export function CommandMenu({
 
   useEffect(() => {
     if (open) {
-      setQuery('');
-      setCursor(0);
       dialog.current?.showModal();
       search.current?.focus();
-    } else dialog.current?.close();
+    } else {
+      dialog.current?.close();
+      // Cleared on close, not on open: clearing after the box appears could
+      // erase what was typed straight away.
+      setQuery('');
+      setCursor(0);
+    }
   }, [open]);
 
   const { commandOptions, documentOptions } = useMemo(() => {
