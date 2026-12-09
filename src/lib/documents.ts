@@ -3,6 +3,7 @@ import { initialDraft, isLegacyWelcomeDraft, parseDraft } from './draft';
 import { parseBackupAssets } from './assets';
 import type { BackupAsset } from './assets';
 import { normalizeTags } from './library';
+import type { LocalChange, SyncLink } from './sync/engine';
 
 export interface Snapshot {
   id: string;
@@ -22,6 +23,8 @@ export interface DocumentRecord {
   /** Added in the library update; absent on older records. */
   tags?: string[];
   pinned?: boolean;
+  /** The Dropbox file this document was last in step with, when sync is on. */
+  sync?: SyncLink;
 }
 export type DocumentMeta = Pick<DocumentRecord, 'tags' | 'pinned'>;
 export type DocumentInput = Pick<DocumentRecord, 'name' | 'content'>;
@@ -234,6 +237,62 @@ export class DocumentRepository {
       deletedAt: deleted ? Date.now() : null,
     }));
   }
+  /**
+   * Applies the local side of a sync pass in one transaction. Changes that depend
+   * on a revision are skipped if the document was edited meanwhile.
+   */
+  async applySync(changes: LocalChange[]) {
+    await this.transact('readwrite', async (tx) => {
+      const store = tx.objectStore('documents');
+      for (const change of changes) {
+        if (change.kind === 'create') {
+          await request(
+            store.add({
+              ...newDocument({ name: change.name, content: change.content }),
+              sync: change.sync,
+            }),
+          );
+          continue;
+        }
+        const current: DocumentRecord | undefined = await request(store.get(change.id));
+        if (!current) continue;
+        const unchanged = current.revision === change.revision;
+        let next: DocumentRecord | null = null;
+        if (change.kind === 'link') {
+          next = { ...current, sync: change.sync ?? undefined };
+          if (!change.sync) delete next.sync;
+          if (change.name && unchanged && change.name !== current.name)
+            next = { ...next, name: change.name, revision: current.revision + 1 };
+        } else if (change.kind === 'pull' && unchanged) {
+          next = {
+            ...current,
+            name: change.name,
+            content: change.content,
+            sync: change.sync,
+            revision: current.revision + 1,
+            updatedAt: Date.now(),
+            // The replaced text stays in version history.
+            snapshots: [...current.snapshots, snapshotOf(current)].slice(-30),
+          };
+        } else if (change.kind === 'trash' && unchanged) {
+          next = { ...current, deletedAt: Date.now(), revision: current.revision + 1 };
+          delete next.sync;
+        }
+        if (next) await request(store.put(next));
+      }
+    });
+  }
+  /** Forgets every Dropbox link, so the next connection pairs documents afresh. */
+  async unlinkAll() {
+    await this.transact('readwrite', async (tx) => {
+      const store = tx.objectStore('documents');
+      for (const doc of await request<DocumentRecord[]>(store.getAll())) {
+        if (!doc.sync) continue;
+        const { sync: _sync, ...rest } = doc;
+        await request(store.put(rest));
+      }
+    });
+  }
   async importBackup(raw: string) {
     const entries = parseBackup(raw);
     const imported = entries.map((entry) => ({ ...entry, id: crypto.randomUUID(), revision: 1 }));
@@ -251,7 +310,8 @@ export function exportBackup(documents: DocumentRecord[], assets: BackupAsset[] 
       format: 'markedit-backup',
       version: 2,
       exportedAt: new Date().toISOString(),
-      documents,
+      // Sync links describe this browser's Dropbox connection, not the documents.
+      documents: documents.map(({ sync: _sync, ...doc }) => doc),
       assets,
     },
     null,

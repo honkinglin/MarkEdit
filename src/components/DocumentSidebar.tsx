@@ -45,6 +45,9 @@ interface Props {
   onOrganize: (ids: string[], update: (doc: DocumentRecord) => DocumentMeta) => void;
   onTrash: (ids: string[]) => void;
   onExport: (ids: string[]) => void;
+  /** Replaces the "saved in this browser" note while Dropbox sync is on. */
+  syncBadge?: string | null;
+  onOpenStorage?: () => void;
   onClose: () => void;
 }
 export function DocumentSidebar({
@@ -58,6 +61,8 @@ export function DocumentSidebar({
   onOrganize,
   onTrash,
   onExport,
+  syncBadge,
+  onOpenStorage,
   onClose,
 }: Props) {
   const [query, setQuery] = useState('');
@@ -410,8 +415,14 @@ export function DocumentSidebar({
         </div>
       ) : (
         <div className="local-badge">
-          <span />
-          {messages.savedInThisBrowserExportABackup}
+          <span className={syncBadge ? 'is-synced' : undefined} />
+          {syncBadge ? (
+            <button className="badge-link" onClick={onOpenStorage}>
+              {syncBadge}
+            </button>
+          ) : (
+            messages.savedInThisBrowserExportABackup
+          )}
         </div>
       )}
       {tagDialogMounted && (

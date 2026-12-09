@@ -448,6 +448,18 @@ label.document-item input {
   background: #7c9477;
   border-radius: 50%;
 }
+.local-badge > span.is-synced {
+  background: var(--accent);
+}
+.badge-link {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.badge-link:hover {
+  color: var(--accent);
+}
 .mobile-close {
   display: none;
 }
@@ -1769,6 +1781,23 @@ body.resizing .pane-splitter {
 .storage-status p {
   margin: 0;
 }
+.sync-status {
+  margin-top: 10px;
+}
+.sync-status h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sync-actions {
+  display: flex;
+  gap: 14px;
+}
+.sync-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .storage-status .text-button {
   margin: 6px 0 0;
   padding: 0;
@@ -1788,6 +1817,7 @@ body.resizing .pane-splitter {
 }
 .storage-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }

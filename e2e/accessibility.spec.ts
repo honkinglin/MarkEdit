@@ -28,6 +28,11 @@ async function command(page: Page, label: string) {
 
 for (const theme of ['light', 'dark'] as const)
   test(`main screens meet WCAG 2.1 AA in the ${theme} theme`, async ({ page }) => {
+    // Shows the Dropbox section of the storage dialog (builds for tests have no app key).
+    await page.addInitScript(() => {
+      (window as { __MARKEDIT_TEST_DROPBOX_KEY__?: string }).__MARKEDIT_TEST_DROPBOX_KEY__ =
+        'test-app-key';
+    });
     await page.goto('/');
     if (theme === 'dark') {
       await page.evaluate(() =>
@@ -55,7 +60,8 @@ for (const theme of ['light', 'dark'] as const)
     if (await close.isVisible()) await close.click();
 
     await command(page, 'Storage and backup');
-    await expect(page.getByRole('dialog', { name: 'Storage and backup' })).toBeVisible();
+    const storage = page.getByRole('dialog', { name: 'Storage and backup' });
+    await expect(storage.getByRole('button', { name: 'Connect Dropbox' })).toBeVisible();
     await expectAccessible(page, 'Storage dialog');
     await page.keyboard.press('Escape');
 

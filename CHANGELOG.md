@@ -2,6 +2,7 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Optional Dropbox sync (App folder, PKCE, no server): documents sync as `.md` files and images under `/assets`, on load, after edits, on focus, and every minute. Conflicts keep both versions, pulled text replaces local text only with a snapshot kept, and sync pauses instead of trashing many documents whose files vanished at once. Enabled when the build has `VITE_DROPBOX_APP_KEY`.
 - Single-row top bar: inline document title, save indicator, centred view switch, Export and More menus; removed the document heading and pane labels.
 - Draggable, keyboard-operable split divider; outline panel starts collapsed; notices appear as transient toasts.
 - Phones show one pane at a time with a drawer sidebar and a scrollable formatting toolbar.

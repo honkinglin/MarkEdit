@@ -102,6 +102,28 @@ export const en = {
     `Updated ${count.toLocaleString('en')} ${count === 1 ? 'link' : 'links'}.`,
   backlinks: (count: number) =>
     `${count.toLocaleString('en')} ${count === 1 ? 'backlink' : 'backlinks'}`,
+  syncTitle: 'Sync with Dropbox',
+  syncIntro:
+    'Keep documents and images in step across your devices. They are copied to Apps/MarkEdit in your Dropbox, straight from this browser; MarkEdit has no server and never sees them.',
+  connectDropbox: 'Connect Dropbox',
+  connectingDropbox: 'Connecting to Dropbox…',
+  syncNow: 'Sync now',
+  disconnectDropbox: 'Disconnect',
+  syncConnectedAs: (email: string) => `Connected as ${email}`,
+  syncConnected: 'Connected to Dropbox',
+  syncLast: (time: string) => `Last synced ${time}`,
+  syncNever: 'Not synced yet',
+  syncSyncing: 'Syncing…',
+  syncOffline: 'Offline. Changes will sync when you are back online.',
+  syncError: 'The last sync did not finish. MarkEdit will try again.',
+  syncReconnect: 'Dropbox access has ended. Connect again to keep syncing.',
+  syncPaused: (missing: number) =>
+    `${missing.toLocaleString('en')} synced files are missing from Dropbox, so sync is paused and nothing was moved to the trash. If you emptied the folder on purpose, disconnect and connect again.`,
+  syncConflicts: (names: string) => `Changed in two places, so both versions were kept: ${names}.`,
+  syncBadge: 'Synced with Dropbox',
+  syncBadgeSyncing: 'Syncing with Dropbox…',
+  syncBadgeAttention: 'Dropbox sync needs attention',
+  syncNowCommand: 'Sync with Dropbox now',
   later: 'Later',
   reloadToUpdate: 'Reload',
   documentNotFound:
@@ -132,6 +154,8 @@ export const en = {
   closeStorageDialog: 'Close storage and backup',
   storageNote:
     'Documents are saved only in this browser. A backup file restores everything, including history and images, in any browser.',
+  storageNoteSynced:
+    'Documents are saved in this browser and synced to your Dropbox. A backup file restores everything, including history and images, in any browser.',
   storageProtected: 'Protected: the browser will not clear these documents to free up space.',
   storageNotProtected: 'Not protected: the browser may clear these documents when space runs low.',
   storageUnknown: 'This browser does not report whether local data is protected.',

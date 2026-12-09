@@ -1,9 +1,99 @@
 import { messages } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
-import { ArchiveRestore, DatabaseBackup, ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import {
+  ArchiveRestore,
+  Cloud,
+  CloudOff,
+  DatabaseBackup,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { assetCount } from '../lib/assets';
 import { formatBytes, requestPersistence, storageStatus } from '../lib/storage';
 import type { StorageStatus } from '../lib/storage';
+import type { SyncState } from '../hooks/useSync';
+
+export interface SyncControls {
+  state: SyncState;
+  onConnect: () => void;
+  onSyncNow: () => void;
+  onDisconnect: () => void;
+}
+
+function SyncSection({ sync, locale }: { sync: SyncControls; locale: string }) {
+  const { status, email, lastSyncedAt, missing } = sync.state;
+  const connected = status !== 'off' && status !== 'connecting';
+  const time = (value: number) =>
+    new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const detail =
+    status === 'syncing'
+      ? messages.syncSyncing
+      : status === 'offline'
+        ? messages.syncOffline
+        : status === 'error'
+          ? messages.syncError
+          : status === 'reconnect'
+            ? messages.syncReconnect
+            : status === 'paused'
+              ? messages.syncPaused(missing ?? 0)
+              : lastSyncedAt
+                ? messages.syncLast(time(lastSyncedAt))
+                : messages.syncNever;
+  const attention = status === 'reconnect' || status === 'paused' || status === 'error';
+  return (
+    <section
+      className={`storage-status sync-status${attention ? '' : ' is-protected'}`}
+      aria-labelledby="sync-title"
+    >
+      {connected && !attention ? <Cloud size={18} /> : <CloudOff size={18} />}
+      <div>
+        <h3 id="sync-title">{messages.syncTitle}</h3>
+        {!connected ? (
+          <>
+            <p className="storage-hint">{messages.syncIntro}</p>
+            <button
+              className="text-button"
+              disabled={status === 'connecting'}
+              onClick={sync.onConnect}
+            >
+              {status === 'connecting' ? messages.connectingDropbox : messages.connectDropbox}
+            </button>
+          </>
+        ) : (
+          <>
+            <p>{email ? messages.syncConnectedAs(email) : messages.syncConnected}</p>
+            <p className="storage-hint" role="status">
+              {detail}
+            </p>
+            <div className="sync-actions">
+              {status === 'reconnect' ? (
+                <button className="text-button" onClick={sync.onConnect}>
+                  {messages.connectDropbox}
+                </button>
+              ) : (
+                status !== 'paused' && (
+                  <button
+                    className="text-button"
+                    disabled={status === 'syncing'}
+                    onClick={sync.onSyncNow}
+                  >
+                    <RefreshCw size={13} />
+                    {messages.syncNow}
+                  </button>
+                )
+              )}
+              <button className="text-button" onClick={sync.onDisconnect}>
+                {messages.disconnectDropbox}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
 
 export function StorageDialog({
   open,
@@ -14,6 +104,7 @@ export function StorageDialog({
   onBackup,
   onRestore,
   onClose,
+  sync,
 }: {
   open: boolean;
   documentCount: number;
@@ -23,6 +114,8 @@ export function StorageDialog({
   onBackup: () => void;
   onRestore: () => void;
   onClose: () => void;
+  /** Absent when this build has no Dropbox app key. */
+  sync?: SyncControls;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState<StorageStatus | null>(null);
@@ -69,7 +162,11 @@ export function StorageDialog({
           <X size={18} />
         </button>
       </div>
-      <p className="storage-note">{messages.storageNote}</p>
+      <p className="storage-note">
+        {sync && sync.state.status !== 'off' && sync.state.status !== 'connecting'
+          ? messages.storageNoteSynced
+          : messages.storageNote}
+      </p>
 
       <section className={`storage-status${persisted ? ' is-protected' : ''}`}>
         {persisted ? <ShieldCheck size={18} /> : <ShieldAlert size={18} />}
@@ -89,6 +186,8 @@ export function StorageDialog({
           )}
         </div>
       </section>
+
+      {sync && <SyncSection sync={sync} locale={locale} />}
 
       <ul className="storage-facts">
         <li>{messages.storageCounts(documentCount, images ?? 0)}</li>

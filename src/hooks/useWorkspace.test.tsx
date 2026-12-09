@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useWorkspace } from './useWorkspace';
-import { DocumentRepository, openRepository } from '../lib/documents';
+import { DocumentRepository, exportBackup, openRepository } from '../lib/documents';
 import { DRAFT_KEY } from '../lib/draft';
 
 let api: ReturnType<typeof useWorkspace>;
@@ -210,6 +210,68 @@ describe('unsaved edits survive leaving the page', () => {
     await remount();
     expect(api.recovered).toBeNull();
     expect(api.documents.filter((doc) => doc.deletedAt === null)).toHaveLength(1);
+  });
+});
+
+describe('sync', () => {
+  const link = { fileId: 'id:1', path: '/Getting started.md', rev: 'r1', hash: 'h' };
+
+  it('applies pulls to the open document, keeps typing that came first, and keeps links through saves', async () => {
+    await mount();
+    const id = api.active!.id;
+    let docs = await api.syncDocuments();
+    let revision = docs.find((doc) => doc.id === id)!.revision;
+    await act(async () => {
+      await api.applySync([
+        {
+          kind: 'pull',
+          id,
+          revision,
+          name: 'Getting started.md',
+          content: 'from Dropbox',
+          sync: link,
+        },
+      ]);
+    });
+    expect(api.active!.content).toBe('from Dropbox');
+
+    // Typing that lands before the pass applies wins; the pull is skipped.
+    docs = await api.syncDocuments();
+    revision = docs.find((doc) => doc.id === id)!.revision;
+    await act(async () => {
+      api.edit({ content: 'typed' });
+      await api.applySync([
+        { kind: 'pull', id, revision, name: 'Getting started.md', content: 'older', sync: link },
+      ]);
+    });
+    expect(api.active!.content).toBe('typed');
+    await act(async () => {
+      api.edit({ content: 'typed more' });
+      await api.flush();
+    });
+    const repo = await openRepository();
+    const stored = (await repo.get(id))!;
+    expect(stored).toMatchObject({ content: 'typed more', sync: link });
+    expect(JSON.parse(exportBackup([stored])).documents[0].sync).toBeUndefined();
+    await act(async () => {
+      await api.unlinkSync();
+    });
+    expect((await repo.get(id))!.sync).toBeUndefined();
+    repo.close();
+  });
+
+  it('opens another document when sync trashes the open one', async () => {
+    await mount();
+    await act(async () => {
+      await api.create({ name: 'b.md', content: 'b' });
+    });
+    const id = api.active!.id;
+    const { revision } = (await api.syncDocuments()).find((doc) => doc.id === id)!;
+    await act(async () => {
+      await api.applySync([{ kind: 'trash', id, revision }]);
+    });
+    expect(api.active!.id).not.toBe(id);
+    expect(api.documents.find((doc) => doc.id === id)!.deletedAt).not.toBeNull();
   });
 });
 

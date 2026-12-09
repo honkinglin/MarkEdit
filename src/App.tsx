@@ -61,6 +61,7 @@ import type { MenuEntry } from './components/MenuButton';
 import { MAX_RATIO, MIN_RATIO, PaneSplitter } from './components/PaneSplitter';
 import { usePreviewValue } from './hooks/usePreviewValue';
 import { useSoftKeyboard } from './hooks/useSoftKeyboard';
+import { useSync } from './hooks/useSync';
 import { useScrollSync } from './hooks/useScrollSync';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useMediaQuery } from './hooks/useMediaQuery';
@@ -274,6 +275,31 @@ export default function App() {
     committedPreview.current = preview;
   }, [preview]);
   const notify = useCallback((text: string) => setNotice({ text, key: Date.now() }), []);
+  // Changes whenever a document is saved, created, trashed, or restored.
+  const changeSignal = useMemo(
+    () =>
+      documents.reduce((latest, doc) => Math.max(latest, doc.updatedAt, doc.deletedAt ?? 0), 0) +
+      documents.length,
+    [documents],
+  );
+  const sync = useSync({
+    ready,
+    changeSignal,
+    syncDocuments: workspace.syncDocuments,
+    applySync: workspace.applySync,
+    unlinkSync: workspace.unlinkSync,
+    onReport: (report) => {
+      if (report.conflicts.length) notify(messages.syncConflicts(report.conflicts.join(', ')));
+    },
+  });
+  const syncOn = sync.state.status !== 'off' && sync.state.status !== 'unavailable';
+  const syncBadge = !syncOn
+    ? null
+    : sync.state.status === 'syncing' || sync.state.status === 'connecting'
+      ? messages.syncBadgeSyncing
+      : ['reconnect', 'paused', 'error'].includes(sync.state.status)
+        ? messages.syncBadgeAttention
+        : messages.syncBadge;
   const recovered = workspace.recovered;
   useEffect(() => {
     if (recovered)
@@ -714,6 +740,15 @@ export default function App() {
       disabled: !ready || busy,
     },
     { label: messages.storageAndBackup, run: () => setStorageOpen(true), disabled: !ready },
+    ...(syncOn
+      ? [
+          {
+            label: messages.syncNowCommand,
+            run: () => void sync.syncNow(),
+            disabled: !ready || sync.state.status === 'syncing',
+          },
+        ]
+      : []),
     { label: messages.saveVersionSnapshot, run: checkpoint, disabled: !active || busy },
     { label: messages.viewVersionHistory, run: () => setPanel('history'), disabled: !active },
     { label: messages.viewDocumentOutline, run: () => setPanel('outline') },
@@ -911,6 +946,8 @@ export default function App() {
               )
             }
             onExport={(ids) => void exportDocuments(ids)}
+            syncBadge={syncBadge}
+            onOpenStorage={() => setStorageOpen(true)}
             onClose={() => setSidebar(false)}
           />
         </>
@@ -1291,6 +1328,16 @@ export default function App() {
               backupInput.current?.click();
             }}
             onClose={() => setStorageOpen(false)}
+            sync={
+              sync.state.status === 'unavailable'
+                ? undefined
+                : {
+                    state: sync.state,
+                    onConnect: () => void sync.connect(),
+                    onSyncNow: () => void sync.syncNow(),
+                    onDisconnect: () => void sync.disconnect(),
+                  }
+            }
           />
         </Suspense>
       )}

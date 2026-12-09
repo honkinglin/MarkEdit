@@ -1,4 +1,5 @@
 import { renameLinks } from '../lib/docLinks';
+import type { LocalChange, SyncDocument } from '../lib/sync/engine';
 import { messages } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DRAFT_KEY } from '../lib/draft';
@@ -344,6 +345,40 @@ export function useWorkspace(initialId: string | null = null) {
       });
       return ok ? count : null;
     },
+    /** The library as sync sees it, after saving pending edits. */
+    syncDocuments: async (): Promise<SyncDocument[]> => {
+      await flush().catch(() => undefined);
+      const repo = repository.current;
+      if (!repo) throw new Error(messages.theDocumentLibraryIsNotReady);
+      return (await repo.list()).map((doc) => ({
+        id: doc.id,
+        name: doc.name,
+        content: doc.content,
+        revision: doc.revision,
+        deletedAt: doc.deletedAt,
+        pristine: doc.revision === 1 && doc.snapshots.length === 0,
+        sync: doc.sync,
+      }));
+    },
+    /** Applies a sync pass's local changes; waits for a running action rather than dropping them. */
+    applySync: async (changes: LocalChange[]) => {
+      for (let attempt = 0; actionLock.current && attempt < 40; attempt += 1)
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      const ok = await action(async (repo) => {
+        await repo.applySync(changes);
+        const open = current.current;
+        if (!open) return;
+        const fresh = await repo.get(open.id);
+        if (fresh && fresh.deletedAt === null) {
+          if (fresh.revision !== open.revision) select(fresh);
+        } else select((await repo.list()).find((doc) => doc.deletedAt === null) ?? null);
+      });
+      if (!ok) throw new Error(messages.theDocumentLibraryIsNotReady);
+    },
+    unlinkSync: () =>
+      action(async (repo) => {
+        await repo.unlinkAll();
+      }, true),
     /** Moves documents to the trash; opens another document if the open one went. */
     removeMany: (ids: readonly string[]) =>
       action(async (repo) => {
