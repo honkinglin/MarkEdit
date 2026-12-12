@@ -13,6 +13,9 @@ export const StorageDialog = lazy(() =>
 export const CompareDialog = lazy(() =>
   import('./CompareDialog').then((module) => ({ default: module.CompareDialog })),
 );
+export const TextSettingsDialog = lazy(() =>
+  import('./TextSettingsDialog').then((module) => ({ default: module.TextSettingsDialog })),
+);
 export const TagDialog = lazy(() =>
   import('./TagDialog').then((module) => ({ default: module.TagDialog })),
 );

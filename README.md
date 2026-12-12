@@ -56,6 +56,9 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 
 ### Writing aids
 
+- **Slash menu.** Type `/` at the start of a line to insert a heading, list, table, code block, formula, diagram, image, link, or today's date; keep typing to filter (Markdown syntax such as `/##` or `/table` works too).
+- **Jump from the preview to the source.** Double-click any part of the preview to open that line in the editor.
+- **Text settings.** Choose the editor font (monospace, sans-serif, or serif), text size, and line width from the More menu; the choices are remembered.
 - **Paste from anywhere.** Formatted text copied from web pages, Google Docs, Word, or Notion is pasted as Markdown: headings, emphasis, links, lists, tables, and code blocks. ⌘/Ctrl Shift V pastes plain text.
 - **Tables without counting pipes.** In a table, Tab and Shift Tab move between cells and keep the columns aligned (wide CJK characters included); Tab in the last cell adds a row. Enter adds a row below, and Enter on an empty last row leaves the table. The command menu can also format a table and insert or delete rows and columns.
 - **Know where you are.** The status bar counts words (each CJK character counts as one), characters, lines, and reading time, and counts the selection when there is one. Set a per-document word goal from the target icon.

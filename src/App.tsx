@@ -1,6 +1,6 @@
 import { activateLocale, getSavedLocale, messages, persistLocale } from './i18n';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
 import {
   ArchiveRestore,
   ArrowDownToLine,
@@ -68,7 +68,15 @@ import { useMediaQuery } from './hooks/useMediaQuery';
 import { routeDocumentId, useDocumentRoute } from './hooks/useDocumentRoute';
 import { useLocalFiles } from './hooks/useLocalFiles';
 import { useFileDrop } from './hooks/useFileDrop';
-import { CompareDialog, ShareDialog, StorageDialog, useOpened } from './components/lazyDialogs';
+import {
+  CompareDialog,
+  ShareDialog,
+  StorageDialog,
+  TextSettingsDialog,
+  useOpened,
+} from './components/lazyDialogs';
+import { applyTextSettings, parseTextSettings } from './lib/textSettings';
+import type { TextSettings } from './lib/textSettings';
 import type { CompareAction } from './components/CompareDialog';
 import {
   SNOOZE,
@@ -95,19 +103,25 @@ import type { Heading } from './lib/headings';
 type Mode = 'edit' | 'split' | 'preview';
 const NARROW_QUERY = '(max-width: 800px)';
 
-function readPreferences(): { dark: boolean; ratio: number; typewriter: boolean } {
+function readPreferences(): {
+  dark: boolean;
+  ratio: number;
+  typewriter: boolean;
+  text: TextSettings;
+} {
   try {
     const value = JSON.parse(localStorage.getItem('markedit:preferences') ?? '{}');
     return {
       dark: value.dark === true,
       typewriter: value.typewriter === true,
+      text: parseTextSettings(value.text),
       ratio:
         typeof value.ratio === 'number' && Number.isFinite(value.ratio)
           ? Math.max(MIN_RATIO, Math.min(MAX_RATIO, value.ratio))
           : 50,
     };
   } catch {
-    return { dark: false, ratio: 50, typewriter: false };
+    return { dark: false, ratio: 50, typewriter: false, text: parseTextSettings(null) };
   }
 }
 function downloadText(name: string, content: string | Blob, type = 'text/markdown;charset=utf-8') {
@@ -131,6 +145,9 @@ export default function App() {
   const [dark, setDark] = useState(preferences.dark);
   const [ratio, setRatio] = useState(preferences.ratio);
   const [typewriter, setTypewriter] = useState(preferences.typewriter);
+  const [textSettings, setTextSettings] = useState(preferences.text);
+  const [textSettingsOpen, setTextSettingsOpen] = useState(false);
+  const textSettingsMounted = useOpened(textSettingsOpen);
   const narrow = useMediaQuery(NARROW_QUERY);
   const keyboard = useSoftKeyboard(narrow);
   const [mode, setMode] = useState<Mode>(() =>
@@ -465,11 +482,15 @@ export default function App() {
   }, [narrow]);
   useEffect(() => {
     try {
-      localStorage.setItem('markedit:preferences', JSON.stringify({ dark, ratio, typewriter }));
+      localStorage.setItem(
+        'markedit:preferences',
+        JSON.stringify({ dark, ratio, typewriter, text: textSettings }),
+      );
     } catch {
       /* Preferences are optional; document storage has its own error handling. */
     }
-  }, [dark, ratio, typewriter]);
+  }, [dark, ratio, typewriter, textSettings]);
+  useEffect(() => applyTextSettings(textSettings), [textSettings]);
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
@@ -755,6 +776,32 @@ export default function App() {
     const target = previewContainer.current?.querySelector<HTMLElement>(`[id="${heading.id}"]`);
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
+  /** Double-clicking the preview opens the matching source line in the editor. */
+  function revealSource(event: ReactMouseEvent<HTMLElement>) {
+    const target = event.target as HTMLElement;
+    if (target.closest('a, button, input, textarea, summary, label')) return;
+    const block = target.closest<HTMLElement>('[data-source-line]');
+    if (!block || !active) return;
+    const start = Number(block.dataset.sourceLine);
+    const end = Number(block.dataset.sourceEnd ?? start);
+    if (!Number.isFinite(start)) return;
+    // Within a multi-line block, use the double-clicked word to find its line.
+    const word = window.getSelection()?.toString().trim();
+    let line = start;
+    if (word && end > start) {
+      const lines = active.content.split('\n');
+      for (let number = start; number <= end; number += 1)
+        if (lines[number - 1]?.includes(word)) {
+          line = number;
+          break;
+        }
+    }
+    const reveal = () => editor.current?.jumpToLine(line);
+    if (view === 'preview') {
+      setMode(narrow ? 'edit' : 'split');
+      requestAnimationFrame(() => requestAnimationFrame(reveal));
+    } else reveal();
+  }
   const togglePanel = (next: 'outline' | 'history') =>
     setPanel((current) => (current === next ? null : next));
   const openDocument = (id: string) => {
@@ -802,6 +849,7 @@ export default function App() {
       disabled: !ready || busy,
     },
     { label: messages.storageAndBackup, run: () => setStorageOpen(true), disabled: !ready },
+    { label: messages.textSettingsCommand, run: () => setTextSettingsOpen(true) },
     ...(syncOn
       ? [
           {
@@ -926,6 +974,11 @@ export default function App() {
       run: () => setStorageOpen(true),
     },
     'separator',
+    {
+      label: messages.textSettingsCommand,
+      icon: Type,
+      run: () => setTextSettingsOpen(true),
+    },
     {
       label: messages.typewriterMode,
       icon: Keyboard,
@@ -1259,7 +1312,12 @@ export default function App() {
                   hidden={view === 'edit'}
                   aria-label={messages.previewArea}
                 >
-                  <div className="preview-scroll" ref={previewContainer} onScroll={previewScroll}>
+                  <div
+                    className="preview-scroll"
+                    ref={previewContainer}
+                    onScroll={previewScroll}
+                    onDoubleClick={revealSource}
+                  >
                     <MarkdownPreview
                       value={linkedPreview}
                       onHeadings={receiveHeadings}
@@ -1413,6 +1471,16 @@ export default function App() {
               notify(messages.compareChangeApplied);
             }}
             onClose={() => setCompare(null)}
+          />
+        </Suspense>
+      )}
+      {textSettingsMounted && (
+        <Suspense fallback={null}>
+          <TextSettingsDialog
+            open={textSettingsOpen}
+            settings={textSettings}
+            onChange={setTextSettings}
+            onClose={() => setTextSettingsOpen(false)}
           />
         </Suspense>
       )}

@@ -5,6 +5,7 @@ import { hasRichStructure, loadConverter, loadedConverter } from './richText';
 import { emptyRow, findTable, formatTable, parseTable, cellAt, type Table } from './tables';
 import { countText, type TextCounts } from './writingStats';
 import { documentLinkCompletions, type Linkable } from './docLinks';
+import { slashCompletions } from './slashCommands';
 
 /* ---------- Tables ---------- */
 
@@ -286,12 +287,13 @@ export function writingExtensions(options: {
   documents?: () => readonly Linkable[];
 }): Extension[] {
   // One source for the editor's lifetime: completion matches results to sources by identity.
-  const linkData = options.documents
-    ? [{ autocomplete: documentLinkCompletions(options.documents) }]
-    : null;
+  const completionData = [
+    { autocomplete: slashCompletions },
+    ...(options.documents ? [{ autocomplete: documentLinkCompletions(options.documents) }] : []),
+  ];
   return [
     tableKeymap,
-    ...(linkData ? [EditorState.languageData.of(() => linkData)] : []),
+    EditorState.languageData.of(() => completionData),
     richPaste(),
     reporter(options.onCursor, options.view),
     ...(options.typewriter ? [typewriter] : []),

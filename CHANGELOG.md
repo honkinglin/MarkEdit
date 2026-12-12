@@ -2,6 +2,9 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Slash menu: `/` at the start of a line inserts headings, lists, tables, code, math, diagrams, images, links, or the date, filtered by name or Markdown syntax. Completion menus now match the app's style.
+- Double-clicking the preview opens the matching source line in the editor (switching from preview-only to split view, or to the editor on phones).
+- Text settings (More menu): editor font, text size for the editor and preview, and line width; remembered with other preferences.
 - Compare versions: Version history compares any version with the current text (line diff with context), and each change can be taken back on its own. A document's ⋯ menu compares it with the open document.
 - Sync conflicts show a banner that opens the two versions side by side; keep parts of either, then move the extra copy to the trash.
 - Sync code loads only once Dropbox is connected (about 3 KB less in the initial bundle).
