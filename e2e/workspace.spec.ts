@@ -340,6 +340,15 @@ test('pasted images are stored locally and exported with the document', async ({
   expect(html).not.toContain('data-source-line');
 
   downloaded = page.waitForEvent('download');
+  await exportMenu.click();
+  await page.getByRole('menuitem', { name: 'Word document (.docx)' }).click();
+  const docx = await readFile((await (await downloaded).path())!);
+  expect(docx.readUInt32LE(0)).toBe(0x04034b50);
+  // The pasted image is embedded, not linked.
+  expect(docx.toString('latin1')).toContain('word/media/image1.png');
+  expect(docx.toString('latin1')).toContain('descr="shot"');
+
+  downloaded = page.waitForEvent('download');
   await command(page, 'Back up all documents and history');
   const backup = JSON.parse(await readFile((await (await downloaded).path())!, 'utf8'));
   expect(backup.version).toBe(2);

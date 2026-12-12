@@ -46,3 +46,12 @@ const note: Note = { title: 'Hello, MarkEdit' };
 ## Images
 
 Use the image dialog in the toolbar to enter an HTTP(S) image URL. Applications embedding the component can supply `uploadImage(file)` to connect their own upload service.
+
+## Callouts and footnotes
+
+> [!TIP]
+> Start a quote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]` to make a callout.
+
+Footnotes keep asides out of the way.[^aside]
+
+[^aside]: They are listed at the end of the preview and become real footnotes in Word exports.

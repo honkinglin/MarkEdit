@@ -458,3 +458,99 @@
   min-height: 43px;
   padding-block: 6px;
 }
+
+/* GitHub-style alerts, front matter, and footnotes */
+.markedit .markdown-body .markdown-alert {
+  margin: 20px 0;
+  padding: 8px 16px;
+  border-left: 3px solid var(--alert, #5b8fc7);
+  border-radius: 0 6px 6px 0;
+  background: var(--canvas, #fbfbf9);
+}
+.markedit .markdown-body .markdown-alert > :last-child {
+  margin-bottom: 4px;
+}
+.markedit .markdown-body .markdown-alert-title {
+  margin: 4px 0 6px !important;
+  color: var(--alert, #5b8fc7) !important;
+  font-weight: 600;
+}
+.markedit .markdown-body .markdown-alert-note {
+  --alert: #2f6aa8;
+}
+.markedit .markdown-body .markdown-alert-tip {
+  --alert: #2c7250;
+}
+.markedit .markdown-body .markdown-alert-important {
+  --alert: #7a4fb0;
+}
+.markedit .markdown-body .markdown-alert-warning {
+  --alert: #8a5d00;
+}
+.markedit .markdown-body .markdown-alert-caution {
+  --alert: #b14a2c;
+}
+.markedit[data-theme='dark'] .markdown-body .markdown-alert-note {
+  --alert: #82b1ea;
+}
+.markedit[data-theme='dark'] .markdown-body .markdown-alert-tip {
+  --alert: #7fcca2;
+}
+.markedit[data-theme='dark'] .markdown-body .markdown-alert-important {
+  --alert: #c3a6ec;
+}
+.markedit[data-theme='dark'] .markdown-body .markdown-alert-warning {
+  --alert: #e3b341;
+}
+.markedit[data-theme='dark'] .markdown-body .markdown-alert-caution {
+  --alert: #ef9a7e;
+}
+.markedit .markdown-body .front-matter {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--line, #e6e9e3);
+  border-radius: 8px;
+  font-size: 0.86em;
+}
+.markedit .markdown-body .front-matter > div {
+  display: contents;
+}
+.markedit .markdown-body .front-matter dt {
+  color: var(--muted, #626964);
+}
+.markedit .markdown-body .front-matter dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.markedit .markdown-body .footnotes {
+  margin-top: 40px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e6e9e3);
+  font-size: 0.9em;
+}
+.markedit .markdown-body .footnotes ol {
+  padding-left: 20px;
+}
+.markedit .markdown-body .footnotes :target,
+.markedit .markdown-body [data-footnote-ref]:focus {
+  outline: none;
+}
+.markedit .markdown-body sup a[data-footnote-ref] {
+  text-decoration: none;
+  padding: 0 1px;
+}
+.markedit .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

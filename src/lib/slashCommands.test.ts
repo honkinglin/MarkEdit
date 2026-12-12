@@ -47,6 +47,7 @@ describe('slash menu', () => {
     expect(labels('/tab|')).toEqual(['Table']);
     expect(labels('/h2|')).toEqual(['Heading 2']);
     expect(labels('/mermaid|')).toEqual(['Mermaid diagram']);
+    expect(labels('/warn|')).toEqual(['Callout']);
     // Names starting with the query come before other matches.
     expect(labels('/l|')?.slice(0, 2)).toEqual(['Link', 'Bulleted list']);
     expect(complete('/zzz|').result).toBeNull();

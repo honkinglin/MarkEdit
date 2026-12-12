@@ -58,6 +58,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 
 - **Slash menu.** Type `/` at the start of a line to insert a heading, list, table, code block, formula, diagram, image, link, or today's date; keep typing to filter (Markdown syntax such as `/##` or `/table` works too).
 - **Jump from the preview to the source.** Double-click any part of the preview to open that line in the editor.
+- **Export to Word.** The Export menu writes a .docx with headings, lists, tables, code, links, callouts, real Word footnotes, local images, and diagrams as pictures (formulas keep their TeX source).
 - **Text settings.** Choose the editor font (monospace, sans-serif, or serif), text size, and line width from the More menu; the choices are remembered.
 - **Paste from anywhere.** Formatted text copied from web pages, Google Docs, Word, or Notion is pasted as Markdown: headings, emphasis, links, lists, tables, and code blocks. ⌘/Ctrl Shift V pastes plain text.
 - **Tables without counting pipes.** In a table, Tab and Shift Tab move between cells and keep the columns aligned (wide CJK characters included); Tab in the last cell adds a row. Enter adds a row below, and Enter on an empty last row leaves the table. The command menu can also format a table and insert or delete rows and columns.
@@ -67,7 +68,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 
 ### Words, code, formulas, and diagrams
 
-Use `$E=mc^2$` for inline math, `$$` for display math, and a `mermaid` fenced code block for diagrams. Syntax highlighting supports JavaScript, TypeScript, Python, JSON, CSS, HTML/XML, Bash, SQL, and Markdown.
+Use `$E=mc^2$` for inline math, `$$` for display math, and a `mermaid` fenced code block for diagrams. GitHub-style callouts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`), footnotes (`text[^1]` with `[^1]: note`), and YAML front matter (shown as a small field list) work as they do on GitHub. Syntax highlighting supports JavaScript, TypeScript, Python, JSON, CSS, HTML/XML, Bash, SQL, and Markdown.
 
 Try the [extended Markdown sample](examples/extended-markdown.md). Raw HTML is disabled by default. Diagrams use restricted configuration and sanitized SVG; a rendering failure stays local to the affected diagram.
 

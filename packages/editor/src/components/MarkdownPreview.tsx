@@ -6,16 +6,56 @@ import { remarkHeadings } from '../lib/headings';
 import type { PluggableList } from 'unified';
 import Markdown from 'react-markdown';
 import type { Components } from 'react-markdown';
-import { previewPlugins } from '../lib/markdown';
+import { previewPlugins, remarkAlerts, splitFrontMatter } from '../lib/markdown';
 import { CodeBlock } from './preview/CodeBlock';
 import { MathFormula } from './preview/MathFormula';
 import { MermaidBlock } from './preview/MermaidBlock';
 import { PreviewImage } from './preview/PreviewImage';
 import type { ResolveImage } from './preview/PreviewImage';
 
+/** Scrolls the nearest scrolling ancestor only, never the page around the preview. */
+function scrollWithin(target: HTMLElement) {
+  let box = target.parentElement;
+  while (box && box !== document.body) {
+    const { overflowY } = getComputedStyle(box);
+    if (/(auto|scroll)/.test(overflowY) && box.scrollHeight > box.clientHeight) break;
+    box = box.parentElement;
+  }
+  if (!box || box === document.body) {
+    target.scrollIntoView({ block: 'center' });
+    return;
+  }
+  const offset = target.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  box.scrollTo({
+    top: box.scrollTop + offset - box.clientHeight / 3,
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  });
+}
+
 function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): Components {
   const messages = messagesFor(locale);
   return {
+    a({ node: _node, href, onClick, ...props }) {
+      // Footnotes and other in-page links scroll within the preview; following them
+      // would change the page's address (which a host app may use for routing).
+      const local = typeof href === 'string' && /^#(?!\/)./.test(href);
+      return (
+        <a
+          {...props}
+          href={href}
+          onClick={(event) => {
+            onClick?.(event);
+            if (!local || event.defaultPrevented) return;
+            const id = decodeURIComponent(href.slice(1));
+            const root = event.currentTarget.closest('.markdown-body');
+            const target = root?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
+            if (!target) return;
+            event.preventDefault();
+            scrollWithin(target);
+          }}
+        />
+      );
+    },
     input({ node: _node, ...props }) {
       // Task list checkboxes have no label of their own; the item text follows them.
       if (props.type === 'checkbox')
@@ -103,11 +143,23 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   const plugins = useMemo<PluggableList>(
     () =>
       previewPlugins.map((plugin) =>
-        plugin === remarkHeadings ? [remarkHeadings, { prefix, locale }] : plugin,
+        plugin === remarkHeadings
+          ? [remarkHeadings, { prefix, locale }]
+          : plugin === remarkAlerts
+            ? [remarkAlerts, { locale }]
+            : plugin,
       ),
     [prefix, locale],
   );
   const components = useMemo(() => previewComponents(locale, resolveImage), [locale, resolveImage]);
+  const { frontMatter, body } = useMemo(() => splitFrontMatter(value), [value]);
+  const rehypeOptions = useMemo(
+    () => ({
+      footnoteLabel: messages.footnotes,
+      footnoteBackLabel: (index: number) => messages.backToReference(index + 1),
+    }),
+    [messages],
+  );
   useEffect(() => {
     if (!onHeadings || !article.current) {
       reported.current = null;
@@ -131,8 +183,27 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   return (
     <div className={`markedit markedit-preview ${className}`} data-theme={theme} style={style}>
       <article ref={article} className="markdown-body" aria-label={messages.markdownPreview}>
-        <Markdown remarkPlugins={plugins} components={components} skipHtml>
-          {value}
+        {frontMatter && (
+          <dl className="front-matter" data-source-line={1} data-source-end={frontMatter.endLine}>
+            {frontMatter.fields.length ? (
+              frontMatter.fields.map(([key, field], index) => (
+                <div key={index}>
+                  <dt>{key}</dt>
+                  <dd>{field}</dd>
+                </div>
+              ))
+            ) : (
+              <dd>{frontMatter.raw}</dd>
+            )}
+          </dl>
+        )}
+        <Markdown
+          remarkPlugins={plugins}
+          remarkRehypeOptions={rehypeOptions}
+          components={components}
+          skipHtml
+        >
+          {body}
         </Markdown>
       </article>
     </div>

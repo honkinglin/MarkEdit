@@ -14,6 +14,7 @@ import {
   DatabaseBackup,
   FileArchive,
   FileCode2,
+  FileType2,
   FileText,
   HardDrive,
   Save,
@@ -98,6 +99,7 @@ import {
 } from './lib/assets';
 // Export code is only needed on demand; keep it out of the initial bundle.
 const loadExporters = () => import('./lib/exporters');
+const loadDocx = () => import('./lib/docx');
 import type { Heading } from './lib/headings';
 
 type Mode = 'edit' | 'split' | 'preview';
@@ -669,6 +671,13 @@ export default function App() {
       );
       return messages.htmlExported;
     });
+  const exportWord = () =>
+    exportWith(async () => {
+      if (!active) return;
+      const { exportDocx } = await loadDocx();
+      downloadText(`${baseName}.docx`, await exportDocx(await renderedArticle(), baseName));
+      return messages.wordExported;
+    });
   const exportPdf = () =>
     exportWith(async () => {
       if (!active) return;
@@ -704,6 +713,7 @@ export default function App() {
         ] satisfies MenuEntry[])
       : []),
     { label: messages.htmlFile, icon: FileCode2, run: () => void exportHtmlFile() },
+    { label: messages.wordFile, icon: FileType2, run: () => void exportWord() },
     { label: messages.pdfFile, icon: Printer, run: () => void exportPdf() },
     'separator',
     { label: messages.copyAsRichText, icon: Type, run: () => void copyRichText() },

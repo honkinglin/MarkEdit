@@ -2,6 +2,9 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- GitHub-style callouts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`), with a Callout entry in the slash menu. Footnote headings and back links are translated, and footnote links scroll within the preview instead of changing the address.
+- YAML front matter at the top of a document shows as a compact field list instead of a rule and a heading; source line numbers stay aligned.
+- Export to Word (.docx): headings, emphasis, links, nested and task lists, tables with alignment, code blocks, quotes and callouts, Word footnotes, embedded local images, diagrams as pictures, and formulas as TeX. The exporter loads only when used (about 6.5 KB gzip).
 - Slash menu: `/` at the start of a line inserts headings, lists, tables, code, math, diagrams, images, links, or the date, filtered by name or Markdown syntax. Completion menus now match the app's style.
 - Double-clicking the preview opens the matching source line in the editor (switching from preview-only to split view, or to the editor on phones).
 - Text settings (More menu): editor font, text size for the editor and preview, and line width; remembered with other preferences.

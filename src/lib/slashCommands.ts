@@ -70,6 +70,12 @@ export const slashCommands: SlashCommand[] = [
     template: () => `> ${CURSOR}`,
   },
   {
+    label: () => messages.slashCallout,
+    syntax: '> [!NOTE]',
+    keywords: 'callout alert note tip warning caution admonition 提示 注意 警告',
+    template: () => `> [!NOTE]\n> ${CURSOR}`,
+  },
+  {
     label: () => messages.slashCodeBlock,
     syntax: '```',
     keywords: 'code block fence ```',

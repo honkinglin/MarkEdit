@@ -2068,3 +2068,88 @@ body.resizing .pane-splitter {
   text-decoration: none;
   font-weight: 600;
 }
+
+/* GitHub-style alerts, front matter, and footnotes */
+.markdown-body .markdown-alert {
+  margin: 20px 0;
+  padding: 8px 16px;
+  border-left: 3px solid var(--alert, #5b8fc7);
+  border-radius: 0 6px 6px 0;
+  background: var(--canvas, #fbfbf9);
+}
+.markdown-body .markdown-alert > :last-child {
+  margin-bottom: 4px;
+}
+.markdown-body .markdown-alert-title {
+  margin: 4px 0 6px !important;
+  color: var(--alert, #5b8fc7) !important;
+  font-weight: 600;
+}
+.markdown-body .markdown-alert-note {
+  --alert: #2f6aa8;
+}
+.markdown-body .markdown-alert-tip {
+  --alert: #2c7250;
+}
+.markdown-body .markdown-alert-important {
+  --alert: #7a4fb0;
+}
+.markdown-body .markdown-alert-warning {
+  --alert: #8a5d00;
+}
+.markdown-body .markdown-alert-caution {
+  --alert: #b14a2c;
+}
+.dark .markdown-body .markdown-alert-note {
+  --alert: #82b1ea;
+}
+.dark .markdown-body .markdown-alert-tip {
+  --alert: #7fcca2;
+}
+.dark .markdown-body .markdown-alert-important {
+  --alert: #c3a6ec;
+}
+.dark .markdown-body .markdown-alert-warning {
+  --alert: #e3b341;
+}
+.dark .markdown-body .markdown-alert-caution {
+  --alert: #ef9a7e;
+}
+.markdown-body .front-matter {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--line, #e6e9e3);
+  border-radius: 8px;
+  font-size: 0.86em;
+}
+.markdown-body .front-matter > div {
+  display: contents;
+}
+.markdown-body .front-matter dt {
+  color: var(--muted, #626964);
+}
+.markdown-body .front-matter dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.markdown-body .footnotes {
+  margin-top: 40px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e6e9e3);
+  font-size: 0.9em;
+}
+.markdown-body .footnotes ol {
+  padding-left: 20px;
+}
+.markdown-body .footnotes :target,
+.markdown-body [data-footnote-ref]:focus {
+  outline: none;
+}
+.markdown-body sup a[data-footnote-ref] {
+  text-decoration: none;
+  padding: 0 1px;
+}
