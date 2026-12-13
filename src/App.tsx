@@ -36,12 +36,12 @@ import {
   Trash2,
   Type,
   X,
+  Waypoints,
 } from 'lucide-react';
 import { MarkdownEditor } from './components/MarkdownEditor';
 import type { MarkdownEditorHandle } from './components/MarkdownEditor';
 import { MarkdownPreview } from './components/MarkdownPreview';
 import { DocumentSidebar } from './components/DocumentSidebar';
-import { CommandMenu } from './components/CommandMenu';
 import type { Command } from './components/CommandMenu';
 import { Outline } from './components/Outline';
 import { StatusBar } from './components/StatusBar';
@@ -74,7 +74,10 @@ import {
   ShareDialog,
   StorageDialog,
   TextSettingsDialog,
+  GraphDialog,
   useOpened,
+  CommandMenu,
+  preloadCommandMenu,
 } from './components/lazyDialogs';
 import { applyTextSettings, parseTextSettings } from './lib/textSettings';
 import type { TextSettings } from './lib/textSettings';
@@ -150,6 +153,8 @@ export default function App() {
   const [textSettings, setTextSettings] = useState(preferences.text);
   const [textSettingsOpen, setTextSettingsOpen] = useState(false);
   const textSettingsMounted = useOpened(textSettingsOpen);
+  const [mapOpen, setMapOpen] = useState(false);
+  const mapMounted = useOpened(mapOpen);
   const narrow = useMediaQuery(NARROW_QUERY);
   const keyboard = useSoftKeyboard(narrow);
   const [mode, setMode] = useState<Mode>(() =>
@@ -165,6 +170,8 @@ export default function App() {
   const [storageOpen, setStorageOpen] = useState(false);
   const storageMounted = useOpened(storageOpen);
   const shareMounted = useOpened(sharing);
+  const menuMounted = useOpened(menu);
+  useEffect(preloadCommandMenu, []);
   /** What the comparison dialog shows: a version of the open document, or another document. */
   const [compare, setCompare] = useState<{ kind: 'version' | 'document'; id: string } | null>(null);
   const compareMounted = useOpened(compare !== null);
@@ -588,10 +595,13 @@ export default function App() {
     const count = await workspace.relink(from, to);
     if (count !== null) notify(messages.linksUpdated(count));
   }
-  function create() {
+  function create(folder?: string) {
     protectStorage();
     if (narrow) setSidebar(false);
-    void run(workspace.create(), messages.documentCreated);
+    void run(
+      workspace.create(folder ? { name: messages.untitledMd, content: '', folder } : undefined),
+      messages.documentCreated,
+    );
   }
   // The picker must open inside the click, so choose the path synchronously.
   function openFiles() {
@@ -860,6 +870,7 @@ export default function App() {
     },
     { label: messages.storageAndBackup, run: () => setStorageOpen(true), disabled: !ready },
     { label: messages.textSettingsCommand, run: () => setTextSettingsOpen(true) },
+    { label: messages.documentMapCommand, run: () => setMapOpen(true), disabled: !ready },
     ...(syncOn
       ? [
           {
@@ -982,6 +993,12 @@ export default function App() {
       icon: HardDrive,
       disabled: !ready,
       run: () => setStorageOpen(true),
+    },
+    {
+      label: messages.documentMapCommand,
+      icon: Waypoints,
+      disabled: !ready,
+      run: () => setMapOpen(true),
     },
     'separator',
     {
@@ -1388,7 +1405,7 @@ export default function App() {
                 ? messages.loadingLocalDocumentsAndMigratingAnyPrevious
                 : messages.createADocumentOrRestoreOneFrom}
             </p>
-            <button className="export-button" disabled={!ready || busy} onClick={create}>
+            <button className="export-button" disabled={!ready || busy} onClick={() => create()}>
               <Plus size={16} />
               {messages.newDocument}
             </button>
@@ -1484,6 +1501,17 @@ export default function App() {
           />
         </Suspense>
       )}
+      {mapMounted && (
+        <Suspense fallback={null}>
+          <GraphDialog
+            open={mapOpen}
+            documents={documents.map((doc) => (doc.id === active?.id ? active : doc))}
+            activeId={active?.id ?? null}
+            onOpenDocument={openDocument}
+            onClose={() => setMapOpen(false)}
+          />
+        </Suspense>
+      )}
       {textSettingsMounted && (
         <Suspense fallback={null}>
           <TextSettingsDialog
@@ -1521,14 +1549,18 @@ export default function App() {
           />
         </Suspense>
       )}
-      <CommandMenu
-        open={menu}
-        onClose={() => setMenu(false)}
-        commands={commands}
-        documents={documents}
-        activeId={active?.id ?? null}
-        onOpenDocument={openDocument}
-      />
+      {menuMounted && (
+        <Suspense fallback={null}>
+          <CommandMenu
+            open={menu}
+            onClose={() => setMenu(false)}
+            commands={commands}
+            documents={documents}
+            activeId={active?.id ?? null}
+            onOpenDocument={openDocument}
+          />
+        </Suspense>
+      )}
       {active && shareMounted && (
         <Suspense fallback={null}>
           <ShareDialog

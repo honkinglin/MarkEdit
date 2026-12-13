@@ -48,6 +48,8 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 
 ### Organize your library
 
+- **Folders.** Create folders (and subfolders) from the sidebar, then move documents with a row's ⋯ menu, the bulk bar, or by dragging. Folders can be collapsed and renamed, and they sync as Dropbox folders and travel with backups. Searching or filtering by tag lists documents flat with their folder.
+- **Document map.** More menu → Document map shows every document as a dot and every `[[link]]` as a line; click or press Enter on a dot to open it.
 - **Tags and pins.** Tag documents from a row's ⋯ menu and filter the sidebar with tag chips; pinned documents stay at the top. Tags and pins travel with backups.
 - **Sort** by recently edited, name, or recently created; the choice is remembered.
 - **Bulk actions.** Select several documents to tag, pin, export as a .zip, or move to the trash at once.

@@ -1,3 +1,4 @@
+import type { CompletionContext } from '@codemirror/autocomplete';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, keymap } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
@@ -5,7 +6,17 @@ import { hasRichStructure, loadConverter, loadedConverter } from './richText';
 import { emptyRow, findTable, formatTable, parseTable, cellAt, type Table } from './tables';
 import { countText, type TextCounts } from './writingStats';
 import { documentLinkCompletions, type Linkable } from './docLinks';
-import { slashCompletions } from './slashCommands';
+
+/**
+ * The slash menu's commands load the first time `/` is typed at the start of a
+ * line, keeping them out of the initial bundle.
+ */
+let slashModule: Promise<typeof import('./slashCommands')> | null = null;
+function slashCompletions(context: CompletionContext) {
+  if (!context.matchBefore(/^\s*\/[^\s/]*$/)) return null;
+  slashModule ??= import('./slashCommands');
+  return slashModule.then((module) => module.slashCompletions(context));
+}
 
 /* ---------- Tables ---------- */
 

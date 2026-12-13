@@ -197,3 +197,27 @@ describe('tags and pins in backups', () => {
     expect(parsed.pinned).toBeUndefined();
   });
 });
+
+describe('folders', () => {
+  it('stores folders on create, move, backup, and sync', async () => {
+    const repo = await repository();
+    const doc = await repo.create({ name: 'a.md', content: 'a', folder: ' Work / Q3 ' });
+    expect(doc.folder).toBe('Work/Q3');
+    expect((await repo.create({ name: 'b.md', content: 'b', folder: '' })).folder).toBeUndefined();
+    const moved = await repo.setMeta(doc, { folder: 'Archive' });
+    // Moving is not an edit.
+    expect(moved).toMatchObject({ folder: 'Archive', updatedAt: doc.updatedAt });
+    const top = await repo.setMeta(moved, { folder: '' });
+    expect(top.folder).toBeUndefined();
+
+    expect(parseBackup(exportBackup([moved]))[0].folder).toBe('Archive');
+    const raw = JSON.parse(exportBackup([moved]));
+    raw.documents[0].folder = '../..';
+    expect(parseBackup(JSON.stringify(raw))[0].folder).toBeUndefined();
+
+    await repo.applySync([
+      { kind: 'link', id: top.id, revision: top.revision, sync: null, folder: 'From Dropbox' },
+    ]);
+    expect((await repo.get(top.id))?.folder).toBe('From Dropbox');
+  });
+});

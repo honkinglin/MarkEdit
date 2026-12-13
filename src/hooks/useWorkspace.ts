@@ -357,6 +357,7 @@ export function useWorkspace(initialId: string | null = null) {
         revision: doc.revision,
         deletedAt: doc.deletedAt,
         pristine: doc.revision === 1 && doc.snapshots.length === 0,
+        folder: doc.folder,
         sync: doc.sync,
       }));
     },

@@ -3,6 +3,7 @@ import { initialDraft, isLegacyWelcomeDraft, parseDraft } from './draft';
 import { parseBackupAssets } from './assets';
 import type { BackupAsset } from './assets';
 import { normalizeTags } from './library';
+import { normalizeFolder } from './folders';
 import type { LocalChange, SyncLink } from './sync/engine';
 
 export interface Snapshot {
@@ -23,11 +24,13 @@ export interface DocumentRecord {
   /** Added in the library update; absent on older records. */
   tags?: string[];
   pinned?: boolean;
+  /** Folder path such as `Work/Q3`; absent at the top level. */
+  folder?: string;
   /** The Dropbox file this document was last in step with, when sync is on. */
   sync?: SyncLink;
 }
-export type DocumentMeta = Pick<DocumentRecord, 'tags' | 'pinned'>;
-export type DocumentInput = Pick<DocumentRecord, 'name' | 'content'>;
+export type DocumentMeta = Pick<DocumentRecord, 'tags' | 'pinned' | 'folder'>;
+export type DocumentInput = Pick<DocumentRecord, 'name' | 'content' | 'folder'>;
 export class ConflictError extends Error {
   constructor() {
     super(messages.documentConflict);
@@ -35,10 +38,12 @@ export class ConflictError extends Error {
 }
 export const ENGLISH_WELCOME_MIGRATION_KEY = 'english-welcome-v1';
 
-export function newDocument(input: DocumentInput): DocumentRecord {
+export function newDocument({ folder, ...input }: DocumentInput): DocumentRecord {
   const now = Date.now();
+  const path = normalizeFolder(folder);
   return {
     ...input,
+    ...(path && { folder: path }),
     id: crypto.randomUUID(),
     createdAt: now,
     updatedAt: now,
@@ -227,6 +232,7 @@ export class DocumentRepository {
         ...current,
         ...(meta.tags !== undefined && { tags: normalizeTags(meta.tags) }),
         ...(meta.pinned !== undefined && { pinned: meta.pinned }),
+        ...(meta.folder !== undefined && { folder: normalizeFolder(meta.folder) || undefined }),
       }),
       false,
     );
@@ -248,7 +254,7 @@ export class DocumentRepository {
         if (change.kind === 'create') {
           await request(
             store.add({
-              ...newDocument({ name: change.name, content: change.content }),
+              ...newDocument({ name: change.name, content: change.content, folder: change.folder }),
               sync: change.sync,
             }),
           );
@@ -263,6 +269,8 @@ export class DocumentRepository {
           if (!change.sync) delete next.sync;
           if (change.name && unchanged && change.name !== current.name)
             next = { ...next, name: change.name, revision: current.revision + 1 };
+          if (change.folder !== undefined && unchanged)
+            next = withFolder(next, change.folder, current.revision);
         } else if (change.kind === 'pull' && unchanged) {
           next = {
             ...current,
@@ -274,6 +282,7 @@ export class DocumentRepository {
             // The replaced text stays in version history.
             snapshots: [...current.snapshots, snapshotOf(current)].slice(-30),
           };
+          if (change.folder !== undefined) next = withFolder(next, change.folder, current.revision);
         } else if (change.kind === 'trash' && unchanged) {
           next = { ...current, deletedAt: Date.now(), revision: current.revision + 1 };
           delete next.sync;
@@ -301,6 +310,14 @@ export class DocumentRepository {
     });
     return imported;
   }
+}
+
+/** Sets a document's folder from Dropbox ('' is the top level), counting it as one change. */
+function withFolder(doc: DocumentRecord, folder: string, revision: number): DocumentRecord {
+  const path = normalizeFolder(folder);
+  if (path === (doc.folder ?? '')) return doc;
+  const { folder: _folder, ...rest } = doc;
+  return { ...rest, ...(path && { folder: path }), revision: revision + 1 };
 }
 
 /** Version 2 adds `assets`: locally stored images referenced by the documents. */
@@ -379,6 +396,7 @@ export function parseBackup(raw: string): DocumentRecord[] {
       snapshots,
       ...(Array.isArray(entry.tags) && { tags: normalizeTags(entry.tags) }),
       ...(entry.pinned === true && { pinned: true }),
+      ...(normalizeFolder(entry.folder) && { folder: normalizeFolder(entry.folder) }),
     };
   });
 }

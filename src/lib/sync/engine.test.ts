@@ -33,7 +33,7 @@ class Device implements LocalLibrary, AssetStore {
       .map((doc) => doc.name)
       .sort();
   }
-  edit(doc: SyncDocument, change: Partial<Pick<SyncDocument, 'name' | 'content'>>) {
+  edit(doc: SyncDocument, change: Partial<Pick<SyncDocument, 'name' | 'content' | 'folder'>>) {
     Object.assign(doc, change, { revision: doc.revision + 1, pristine: false });
   }
   trash(doc: SyncDocument) {
@@ -49,7 +49,10 @@ class Device implements LocalLibrary, AssetStore {
   async apply(changes: LocalChange[]) {
     for (const change of changes) {
       if (change.kind === 'create') {
-        this.add(change.name, change.content).sync = change.sync;
+        Object.assign(this.add(change.name, change.content), {
+          sync: change.sync,
+          folder: change.folder ?? '',
+        });
         continue;
       }
       const doc = this.docs.find((entry) => entry.id === change.id)!;
@@ -57,12 +60,14 @@ class Device implements LocalLibrary, AssetStore {
       if (change.kind === 'link') {
         doc.sync = change.sync ?? undefined;
         if (change.name && current) doc.name = change.name;
+        if (change.folder !== undefined && current) doc.folder = change.folder;
       } else if (change.kind === 'pull' && current) {
         Object.assign(doc, {
           name: change.name,
           content: change.content,
           sync: change.sync,
           revision: doc.revision + 1,
+          ...(change.folder !== undefined && { folder: change.folder }),
         });
       } else if (change.kind === 'trash' && current) {
         Object.assign(doc, { deletedAt: 2, sync: undefined, revision: doc.revision + 1 });
@@ -129,6 +134,36 @@ describe('syncOnce', () => {
     await laptop.sync();
     expect(doc.name).toBe('Renamed elsewhere.md');
     expect(doc.content).toBe('text');
+  });
+
+  it('keeps folders in step with Dropbox folders', async () => {
+    const laptop = device();
+    const plan = laptop.add('Plan.md', 'text');
+    plan.folder = 'Work/Q3';
+    laptop.add('Top.md', 'top');
+    await laptop.sync();
+    expect(dropbox.paths()).toEqual(['/Top.md', '/Work/Q3/Plan.md']);
+
+    const phone = device();
+    await phone.sync();
+    expect(phone.byName('Plan.md')!.folder).toBe('Work/Q3');
+    expect(phone.byName('Top.md')!.folder).toBe('');
+
+    // Moved here: the file moves too, keeping its history.
+    laptop.edit(plan, { folder: 'Archive' });
+    expect(await laptop.sync()).toMatchObject({ uploaded: 0 });
+    expect(dropbox.paths()).toEqual(['/Archive/Plan.md', '/Top.md']);
+    await phone.sync();
+    expect(phone.byName('Plan.md')!.folder).toBe('Archive');
+
+    // Moved in Dropbox: the document follows; a case-only difference is not a move.
+    dropbox.rename('/Archive/Plan.md', '/archive/Plan.md');
+    await laptop.sync();
+    expect(dropbox.paths()).toEqual(['/Top.md', '/archive/Plan.md']);
+    dropbox.rename('/archive/Plan.md', '/Done/Plan.md');
+    await laptop.sync();
+    expect(plan.folder).toBe('Done');
+    expect(await laptop.sync()).toMatchObject({ uploaded: 0, downloaded: 0 });
   });
 
   it('keeps both versions when both sides changed', async () => {

@@ -83,6 +83,16 @@ export function linksTo(markdown: string, name: string) {
   return found;
 }
 
+/** The link names (see `linkName`) the Markdown points to, outside code. */
+export function linkTargets(markdown: string) {
+  const targets = new Set<string>();
+  mapLinks(markdown, (match, target) => {
+    targets.add(linkName(target));
+    return match;
+  });
+  return targets;
+}
+
 /** Points links to `from` at `to` instead; custom labels are kept. */
 export function renameLinks(markdown: string, from: string, to: string) {
   const wanted = linkName(from);

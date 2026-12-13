@@ -16,6 +16,22 @@ export const CompareDialog = lazy(() =>
 export const TextSettingsDialog = lazy(() =>
   import('./TextSettingsDialog').then((module) => ({ default: module.TextSettingsDialog })),
 );
+const loadCommandMenu = () => import('./CommandMenu');
+export const CommandMenu = lazy(() =>
+  loadCommandMenu().then((module) => ({ default: module.CommandMenu })),
+);
+/** Fetches the command menu ahead of its first use, so typing right after ⌘K is not lost. */
+export function preloadCommandMenu() {
+  const run = () => void loadCommandMenu().catch(() => undefined);
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 5_000 });
+  else setTimeout(run, 1_500);
+}
+export const FolderDialog = lazy(() =>
+  import('./FolderDialog').then((module) => ({ default: module.FolderDialog })),
+);
+export const GraphDialog = lazy(() =>
+  import('./GraphDialog').then((module) => ({ default: module.GraphDialog })),
+);
 export const TagDialog = lazy(() =>
   import('./TagDialog').then((module) => ({ default: module.TagDialog })),
 );

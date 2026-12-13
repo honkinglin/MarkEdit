@@ -12,6 +12,7 @@
  * pass ran are never lost (they are simply synced next time).
  */
 import { assetPaths, assetType } from '../assets';
+import { normalizeFolder } from '../folders';
 import type { DropboxClient, RemoteFile } from './dropbox';
 
 export interface SyncLink {
@@ -30,15 +31,32 @@ export interface SyncDocument {
   deletedAt: number | null;
   /** Never edited since it was created (e.g. the welcome document). */
   pristine: boolean;
+  /** Folder path such as `Work/Q3`, mapped to the same Dropbox folders; '' at the top. */
+  folder?: string;
   sync?: SyncLink;
 }
 
 export type LocalChange =
   /** Records the Dropbox file (or `null` to forget it); renames only if `revision` still matches. */
-  | { kind: 'link'; id: string; revision: number; sync: SyncLink | null; name?: string }
+  | {
+      kind: 'link';
+      id: string;
+      revision: number;
+      sync: SyncLink | null;
+      name?: string;
+      folder?: string;
+    }
   /** Replaces text from Dropbox, if the document is still at `revision`. */
-  | { kind: 'pull'; id: string; revision: number; name: string; content: string; sync: SyncLink }
-  | { kind: 'create'; name: string; content: string; sync: SyncLink }
+  | {
+      kind: 'pull';
+      id: string;
+      revision: number;
+      name: string;
+      content: string;
+      sync: SyncLink;
+      folder?: string;
+    }
+  | { kind: 'create'; name: string; content: string; sync: SyncLink; folder?: string }
   /** The Dropbox file was deleted: move the document to the trash if still at `revision`. */
   | { kind: 'trash'; id: string; revision: number };
 
@@ -97,7 +115,15 @@ export function fileName(name: string) {
 }
 
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-const dirname = (path: string) => path.slice(0, path.lastIndexOf('/'));
+/** The folder of a Dropbox path, without slashes at either end ('' at the top). */
+const folderOfPath = (path: string) => path.slice(1, Math.max(0, path.lastIndexOf('/')));
+/** Where a document belongs in Dropbox. */
+export function pathFor(doc: Pick<SyncDocument, 'name' | 'folder'>) {
+  const folder = normalizeFolder(doc.folder);
+  return `/${folder ? `${folder}/` : ''}${fileName(doc.name)}`;
+}
+/** Dropbox paths ignore case. */
+const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const isAsset = (file: RemoteFile) => /^\/assets\/[^/]+$/i.test(file.path);
 const isDocument = (file: RemoteFile) =>
   /\.(md|markdown)$/i.test(file.name) && !file.name.startsWith('.') && !isAsset(file);
@@ -165,11 +191,14 @@ export async function syncOnce(
     }
 
     const localChanged = textHash(doc.content) !== doc.sync.hash;
-    const localRenamed = fileName(doc.name) !== basename(doc.sync.path);
+    // Renamed or moved to another folder here.
+    const localRenamed =
+      fileName(doc.name) !== basename(doc.sync.path) ||
+      !samePath(normalizeFolder(doc.folder), normalizeFolder(folderOfPath(doc.sync.path)));
 
     if (!remote) {
       if (localChanged || localRenamed) {
-        const file = await upload(`/${fileName(doc.name)}`, doc.content, { kind: 'add' });
+        const file = await upload(pathFor(doc), doc.content, { kind: 'add' });
         changes.push({
           kind: 'link',
           id: doc.id,
@@ -195,14 +224,17 @@ export async function syncOnce(
           name: nameFor(doc.name, remote.name),
           content,
           sync: link(remote, content),
+          folder: folderOfPath(remote.path),
         });
       } else if (remote.path !== doc.sync.path) {
+        // Renamed or moved in Dropbox.
         changes.push({
           kind: 'link',
           id: doc.id,
           revision: doc.revision,
           sync: { ...doc.sync, path: remote.path },
           name: nameFor(doc.name, remote.name),
+          folder: folderOfPath(remote.path),
         });
       }
       continue;
@@ -210,8 +242,7 @@ export async function syncOnce(
 
     if (!remoteChanged) {
       let current = remote;
-      if (localRenamed)
-        current = await client.move(remote.id, `${dirname(remote.path)}/${fileName(doc.name)}`);
+      if (localRenamed) current = await client.move(remote.id, pathFor(doc));
       if (localChanged)
         current = await upload(current.path, doc.content, { kind: 'update', rev: current.rev });
       changes.push({
@@ -237,7 +268,7 @@ export async function syncOnce(
     }
     // Uploading against the old revision makes Dropbox keep ours as a separate copy.
     const mine = localRenamed
-      ? await upload(`${dirname(remote.path)}/${fileName(doc.name)}`, doc.content, { kind: 'add' })
+      ? await upload(pathFor(doc), doc.content, { kind: 'add' })
       : await upload(remote.path, doc.content, { kind: 'update', rev: doc.sync.rev });
     changes.push({
       kind: 'link',
@@ -251,6 +282,7 @@ export async function syncOnce(
       name: remote.name,
       content: theirs,
       sync: link(remote, theirs),
+      folder: folderOfPath(remote.path),
     });
     report.conflicts.push(doc.name);
     report.conflictPairs.push({ id: doc.id, fileId: remote.id });
@@ -260,8 +292,8 @@ export async function syncOnce(
   const unclaimed = () => remoteDocs.filter((file) => !claimed.has(file.id));
   for (const doc of docs) {
     if (doc.sync || doc.deletedAt !== null) continue;
-    const target = fileName(doc.name);
-    const twin = unclaimed().find((file) => file.path.toLowerCase() === `/${target.toLowerCase()}`);
+    const target = pathFor(doc);
+    const twin = unclaimed().find((file) => samePath(file.path, target));
     if (twin) {
       const theirs = await download(twin);
       if (theirs === doc.content || doc.pristine) {
@@ -288,9 +320,15 @@ export async function syncOnce(
         continue;
       }
       claimed.add(twin.id);
-      changes.push({ kind: 'create', name: twin.name, content: theirs, sync: link(twin, theirs) });
+      changes.push({
+        kind: 'create',
+        name: twin.name,
+        content: theirs,
+        sync: link(twin, theirs),
+        folder: folderOfPath(twin.path),
+      });
     }
-    const file = await upload(`/${target}`, doc.content, { kind: 'add' });
+    const file = await upload(target, doc.content, { kind: 'add' });
     changes.push({
       kind: 'link',
       id: doc.id,
@@ -303,7 +341,13 @@ export async function syncOnce(
   // Files that are new in Dropbox.
   for (const file of unclaimed()) {
     const content = await download(file);
-    changes.push({ kind: 'create', name: file.name, content, sync: link(file, content) });
+    changes.push({
+      kind: 'create',
+      name: file.name,
+      content,
+      sync: link(file, content),
+      folder: folderOfPath(file.path),
+    });
   }
 
   // Images referenced by synced documents live in /assets, next to the Markdown.
