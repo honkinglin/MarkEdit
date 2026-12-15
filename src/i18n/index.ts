@@ -1,9 +1,14 @@
 import { en } from './en';
-import { zh } from './zh';
 
 export type Locale = 'en' | 'zh';
 export const LOCALE_STORAGE_KEY = 'markedit:locale';
-const catalogs: Record<Locale, typeof en> = { en, zh };
+// Only English ships in the initial bundle; other catalogs load on demand.
+const catalogs: Partial<Record<Locale, typeof en>> = { en };
+
+/** Loads a language's strings; call (and await) before activating it. */
+export async function loadLocale(next: Locale) {
+  if (!catalogs[next]) catalogs[next] = (await import('./zh')).zh;
+}
 
 export let locale: Locale = 'en';
 
@@ -30,6 +35,6 @@ export function persistLocale(next: Locale) {
 
 export const messages: typeof en = new Proxy(en, {
   get(_target, property, receiver) {
-    return Reflect.get(catalogs[locale], property, receiver);
+    return Reflect.get(catalogs[locale] ?? en, property, receiver);
   },
 });

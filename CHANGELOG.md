@@ -4,7 +4,7 @@
 
 - Folders: nested folders in the sidebar (collapse, rename, new document here, remove when empty), moving by menu, bulk bar, or drag and drop. Folders are stored on each document, kept in backups, and synced as Dropbox folders (moves in either direction follow; case-only differences are not moves).
 - Document map (More menu, command menu): documents and their `[[links]]` as a graph with a deterministic force layout, zoom and pan, neighbour highlighting, and keyboard-operable nodes. Loaded only when opened.
-- The command menu and the editor's link/image/table dialog load on first use (preloaded when idle), keeping the initial bundle within budget.
+- The command menu and slash commands load on first use (the command menu is preloaded when idle), and the Chinese interface strings load only when Chinese is chosen, keeping the initial bundle within budget.
 - GitHub-style callouts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`), with a Callout entry in the slash menu. Footnote headings and back links are translated, and footnote links scroll within the preview instead of changing the address.
 - YAML front matter at the top of a document shows as a compact field list instead of a rule and a heading; source line numbers stay aligned.
 - Export to Word (.docx): headings, emphasis, links, nested and task lists, tables with alignment, code blocks, quotes and callouts, Word footnotes, embedded local images, diagrams as pictures, and formulas as TeX. The exporter loads only when used (about 6.5 KB gzip).

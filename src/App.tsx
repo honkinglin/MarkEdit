@@ -1,4 +1,4 @@
-import { activateLocale, getSavedLocale, messages, persistLocale } from './i18n';
+import { activateLocale, getSavedLocale, loadLocale, messages, persistLocale } from './i18n';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
 import {
@@ -503,8 +503,9 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
-  function toggleLanguage() {
+  async function toggleLanguage() {
     const next = language === 'en' ? 'zh' : 'en';
+    await loadLocale(next);
     persistLocale(next);
     setLanguage(next);
   }

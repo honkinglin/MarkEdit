@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getSavedLocale, locale, messages, persistLocale } from './index';
+import { getSavedLocale, loadLocale, locale, messages, persistLocale } from './index';
 import { initialDraft, parseDraft } from '../lib/draft';
 
 describe('English defaults', () => {
@@ -22,7 +22,7 @@ describe('English defaults', () => {
     expect(messages.backupComplete(1)).toContain('1 document,');
   });
 
-  it('switches and remembers the selected interface language', () => {
+  it('switches and remembers the selected interface language', async () => {
     const values = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       clear: () => values.clear(),
@@ -30,6 +30,7 @@ describe('English defaults', () => {
       setItem: (key: string, value: string) => values.set(key, value),
     });
     localStorage.clear();
+    await loadLocale('zh');
     persistLocale('zh');
     expect(locale).toBe('zh');
     expect(getSavedLocale()).toBe('zh');
