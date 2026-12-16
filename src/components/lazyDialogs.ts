@@ -32,6 +32,9 @@ export const FolderDialog = lazy(() =>
 export const GraphDialog = lazy(() =>
   import('./GraphDialog').then((module) => ({ default: module.GraphDialog })),
 );
+export const TemplateDialog = lazy(() =>
+  import('./TemplateDialog').then((module) => ({ default: module.TemplateDialog })),
+);
 export const TagDialog = lazy(() =>
   import('./TagDialog').then((module) => ({ default: module.TagDialog })),
 );

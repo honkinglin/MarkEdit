@@ -2349,3 +2349,96 @@ body.resizing .pane-splitter {
   font-size: 11px;
   color: var(--muted);
 }
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.empty-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.template-dialog {
+  width: min(860px, calc(100vw - 28px));
+}
+.template-dialog form {
+  display: grid;
+  gap: 14px;
+}
+.template-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+}
+.template-choices {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.template-choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .template-choices label:hover {
+    background: var(--hover);
+  }
+}
+.template-choices label:has(input:checked) {
+  background: var(--active);
+}
+.template-choices label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.template-choices input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.template-choices span {
+  display: grid;
+  gap: 2px;
+}
+.template-choices strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.template-choices small {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.template-preview {
+  height: min(420px, 52dvh);
+  overflow: auto;
+  padding: 4px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.template-preview:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .template-layout {
+    grid-template-columns: 1fr;
+  }
+  .template-choices label {
+    padding: 6px 8px;
+  }
+  .template-preview {
+    height: 110px;
+  }
+}

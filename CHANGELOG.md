@@ -2,6 +2,8 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Templates (More menu, command menu, empty library): meeting notes, daily journal, project plan, weekly review, README, and blog post, in English and Chinese, with a live preview and today's date filled in. Loaded only when opened.
+- The welcome document is now a short tour: the command menu, slash menu, rich paste, images, `[[links]]`, folders and tags, the document map, templates, history, backup and sync, and export.
 - Folders: nested folders in the sidebar (collapse, rename, new document here, remove when empty), moving by menu, bulk bar, or drag and drop. Folders are stored on each document, kept in backups, and synced as Dropbox folders (moves in either direction follow; case-only differences are not moves).
 - Document map (More menu, command menu): documents and their `[[links]]` as a graph with a deterministic force layout, zoom and pan, neighbour highlighting, and keyboard-operable nodes. Loaded only when opened.
 - The command menu and slash commands load on first use (the command menu is preloaded when idle), and the Chinese interface strings load only when Chinese is chosen, keeping the initial bundle within budget.

@@ -37,6 +37,7 @@ import {
   Type,
   X,
   Waypoints,
+  LayoutTemplate,
 } from 'lucide-react';
 import { MarkdownEditor } from './components/MarkdownEditor';
 import type { MarkdownEditorHandle } from './components/MarkdownEditor';
@@ -75,6 +76,7 @@ import {
   StorageDialog,
   TextSettingsDialog,
   GraphDialog,
+  TemplateDialog,
   useOpened,
   CommandMenu,
   preloadCommandMenu,
@@ -155,6 +157,8 @@ export default function App() {
   const textSettingsMounted = useOpened(textSettingsOpen);
   const [mapOpen, setMapOpen] = useState(false);
   const mapMounted = useOpened(mapOpen);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const templatesMounted = useOpened(templatesOpen);
   const narrow = useMediaQuery(NARROW_QUERY);
   const keyboard = useSoftKeyboard(narrow);
   const [mode, setMode] = useState<Mode>(() =>
@@ -604,6 +608,12 @@ export default function App() {
       messages.documentCreated,
     );
   }
+  function createFromTemplate(name: string, content: string) {
+    protectStorage();
+    setTemplatesOpen(false);
+    if (narrow) setSidebar(false);
+    void run(workspace.create({ name, content }), messages.documentCreated);
+  }
   // The picker must open inside the click, so choose the path synchronously.
   function openFiles() {
     protectStorage();
@@ -838,6 +848,11 @@ export default function App() {
     },
     { label: messages.newDocument, run: create, disabled: !ready || busy },
     {
+      label: messages.newFromTemplateCommand,
+      run: () => setTemplatesOpen(true),
+      disabled: !ready || busy,
+    },
+    {
       label: messages.saveCurrentDocument,
       shortcut: '⌘/Ctrl S',
       run: save,
@@ -952,6 +967,12 @@ export default function App() {
           'separator',
         ] satisfies MenuEntry[])
       : []),
+    {
+      label: messages.newFromTemplateCommand,
+      icon: LayoutTemplate,
+      disabled: !ready || busy,
+      run: () => setTemplatesOpen(true),
+    },
     {
       label: messages.openMarkdownFiles,
       icon: ArrowUpFromLine,
@@ -1406,10 +1427,20 @@ export default function App() {
                 ? messages.loadingLocalDocumentsAndMigratingAnyPrevious
                 : messages.createADocumentOrRestoreOneFrom}
             </p>
-            <button className="export-button" disabled={!ready || busy} onClick={() => create()}>
-              <Plus size={16} />
-              {messages.newDocument}
-            </button>
+            <div className="empty-actions">
+              <button className="export-button" disabled={!ready || busy} onClick={() => create()}>
+                <Plus size={16} />
+                {messages.newDocument}
+              </button>
+              <button
+                className="text-button"
+                disabled={!ready || busy}
+                onClick={() => setTemplatesOpen(true)}
+              >
+                <LayoutTemplate size={16} />
+                {messages.startFromTemplate}
+              </button>
+            </div>
           </div>
         )}
         {update && (
@@ -1499,6 +1530,16 @@ export default function App() {
               notify(messages.compareChangeApplied);
             }}
             onClose={() => setCompare(null)}
+          />
+        </Suspense>
+      )}
+      {templatesMounted && (
+        <Suspense fallback={null}>
+          <TemplateDialog
+            open={templatesOpen}
+            locale={language}
+            onCreate={createFromTemplate}
+            onClose={() => setTemplatesOpen(false)}
           />
         </Suspense>
       )}

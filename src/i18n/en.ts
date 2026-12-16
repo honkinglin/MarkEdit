@@ -11,7 +11,7 @@ export const en = {
   invalidVersionDataInBackup: 'Invalid version data in backup.',
   welcomeFilename: 'Getting started.md',
   welcomeContent:
-    '# Give your ideas room to grow.\n\nWelcome to **MarkEdit**, your Markdown writing space.\n\nStart with a note, a document, or an idea that is still taking shape. Keep your attention on the words.\n\n## A quiet place to begin\n\nWrite on the left and watch your preview on the right. Use familiar Markdown, tables, task lists, and code blocks.\n\n> Writing is a way to discover what you think.\n\n## What will you write today?\n\n- [x] Find a comfortable writing space\n- [ ] Capture an idea worth keeping\n- [ ] Turn inspiration into something of your own\n\n## Built for developers\n\n```tsx\nfunction Hello() {\n  return <h1>Hello, MarkEdit.</h1>;\n}\n```\n\n| Your idea | A way to express it |\n| --- | --- |\n| Plan your next steps | A task list |\n| Share what you learned | A technical note |\n| Start building | A README |\n\n---\n\nTake your time. Good ideas are worth keeping.\n',
+    '# Give your ideas room to grow.\n\nWelcome to **MarkEdit**, a Markdown writing space that keeps your documents in this browser. Write on the left, see the result on the right. Everything saves as you type.\n\n> [!TIP]\n> Press **⌘K** (Ctrl K on Windows) to find any command or document.\n\n## Write faster\n\n- Type `/` at the start of a line for headings, tables, callouts, and more.\n- Select text and press **⌘B** or **⌘I** to make it bold or italic.\n- Paste from a web page or a Word document, and the formatting becomes Markdown.\n- Drop or paste an image to keep it with your document.\n\n## Connect your notes\n\n- Type `[[` to link to another document. Links follow when you rename it.\n- Sort documents into folders and tags from the sidebar.\n- Open **Document map** in the More menu to see how your notes connect.\n\n## Start from a template\n\nChoose **New from template** in the More menu for meeting notes, a project plan, a daily journal, a README, and more.\n\n## Keep your work safe\n\n- [x] Every document keeps a version history.\n- [ ] Back up your library or turn on Dropbox sync in **Storage and backup**.\n- [ ] Export as Markdown, HTML, PDF, or Word when it is time to share.\n\n## Markdown you already know\n\n```tsx\nfunction Hello() {\n  return <h1>Hello, MarkEdit.</h1>;\n}\n```\n\n| You write | You get |\n| --- | --- |\n| `**bold**` | **bold** |\n| `- [ ] task` | A task list |\n| `> [!NOTE]` | A callout |\n\n---\n\nTake your time. Good ideas are worth keeping.\n',
   invalidDraftFormat: 'Invalid draft format',
   untitled: 'Untitled',
   theDocumentLibraryIsNotReady: 'The document library is not ready',
@@ -192,6 +192,12 @@ export const en = {
   formatTable: 'Format table',
   documentMap: 'Document map',
   documentMapCommand: 'Document map…',
+  newFromTemplate: 'New from template',
+  newFromTemplateCommand: 'New from template…',
+  templates: 'Templates',
+  templatePreview: (name: string) => `Preview of ${name}`,
+  useTemplate: 'Use template',
+  startFromTemplate: 'Start from a template',
   documentMapSummary: (documents: number, links: number) =>
     `${documents} ${documents === 1 ? 'document' : 'documents'}, ${links} ${links === 1 ? 'link' : 'links'}`,
   onlyLinkedDocuments: 'Only linked documents',
