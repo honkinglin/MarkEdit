@@ -2442,3 +2442,149 @@ body.resizing .pane-splitter {
     height: 110px;
   }
 }
+.find-dialog {
+  width: min(680px, calc(100vw - 28px));
+}
+.find-form {
+  display: grid;
+  gap: 10px;
+}
+.find-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+}
+.find-field:focus-within {
+  border-color: var(--accent);
+}
+.find-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.find-field input[aria-invalid='true'] {
+  color: #b42318;
+}
+.find-toggles {
+  display: flex;
+  gap: 2px;
+}
+.find-toggle {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font:
+    12px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  cursor: pointer;
+}
+.find-toggle:hover {
+  background: var(--hover);
+}
+.find-toggle[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--bg);
+}
+.find-replacement {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+.find-summary,
+.find-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.find-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  max-height: min(360px, 45dvh);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.find-results ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.find-document {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.find-count {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 99px;
+  background: var(--hover);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.find-line {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 6px 4px 20px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font:
+    12px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  cursor: pointer;
+}
+.find-line:hover {
+  background: var(--hover);
+}
+.find-line-number {
+  flex: none;
+  min-width: 28px;
+  text-align: right;
+  color: var(--muted);
+}
+.find-line-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.find-line mark {
+  border-radius: 2px;
+  background: #f5d76e;
+  color: #1f2a24;
+}
+.find-more {
+  padding: 2px 6px 2px 58px;
+  font-size: 12px;
+  color: var(--muted);
+}

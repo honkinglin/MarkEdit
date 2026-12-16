@@ -25,6 +25,8 @@ export interface MarkdownEditorHandle {
   /** Replaces the current selection. No-op in read-only mode. */
   insertText(text: string): void;
   jumpToLine(line: number): void;
+  /** Opens the find panel; `replace` also shows the replace field (ignored when read-only). */
+  openFind(replace?: boolean): void;
 }
 interface CommonEditorProps {
   locale?: EditorLocale;

@@ -48,6 +48,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 
 ### Organize your library
 
+- **Find and replace.** ⌘/Ctrl F opens a find bar at the top of the editor with a match count and toggles for case, whole word, and regular expressions; ⌥⌘/Ctrl Alt F also shows the replace field. ⌘/Ctrl Shift F (or More menu → Find and replace in all documents) searches every document, lists matching lines (click one to open it there), and replaces everywhere at once; each changed document keeps its previous text in Version history.
 - **Templates.** More menu → New from template starts a document from meeting notes, a daily journal, a project plan, a weekly review, a README, or a blog post (with front matter), filled in with today's date and previewed before you choose.
 - **Folders.** Create folders (and subfolders) from the sidebar, then move documents with a row's ⋯ menu, the bulk bar, or by dragging. Folders can be collapsed and renamed, and they sync as Dropbox folders and travel with backups. Searching or filtering by tag lists documents flat with their folder.
 - **Document map.** More menu → Document map shows every document as a dot and every `[[link]]` as a line; click or press Enter on a dot to open it.

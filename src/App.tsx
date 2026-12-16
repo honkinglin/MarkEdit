@@ -38,6 +38,7 @@ import {
   X,
   Waypoints,
   LayoutTemplate,
+  TextSearch,
 } from 'lucide-react';
 import { MarkdownEditor } from './components/MarkdownEditor';
 import type { MarkdownEditorHandle } from './components/MarkdownEditor';
@@ -77,6 +78,7 @@ import {
   TextSettingsDialog,
   GraphDialog,
   TemplateDialog,
+  FindReplaceDialog,
   useOpened,
   CommandMenu,
   preloadCommandMenu,
@@ -159,6 +161,8 @@ export default function App() {
   const mapMounted = useOpened(mapOpen);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const templatesMounted = useOpened(templatesOpen);
+  const [findAllOpen, setFindAllOpen] = useState(false);
+  const findAllMounted = useOpened(findAllOpen);
   const narrow = useMediaQuery(NARROW_QUERY);
   const keyboard = useSoftKeyboard(narrow);
   const [mode, setMode] = useState<Mode>(() =>
@@ -557,6 +561,10 @@ export default function App() {
         event.preventDefault();
         setMenu((open) => !open);
       }
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        setFindAllOpen(true);
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         saveShortcut.current();
@@ -833,6 +841,31 @@ export default function App() {
       requestAnimationFrame(() => requestAnimationFrame(reveal));
     } else reveal();
   }
+  /** Shows the source (leaving preview-only mode) before running an editor command. */
+  function withSource(command: () => void) {
+    if (view === 'preview') {
+      setMode(narrow ? 'edit' : 'split');
+      requestAnimationFrame(() => requestAnimationFrame(command));
+    } else command();
+  }
+  async function openAtLine(id: string, line: number) {
+    setFindAllOpen(false);
+    if (id !== active?.id && !(await workspace.switchDocument(id))) return;
+    // Wait for the editor to show the newly opened document.
+    requestAnimationFrame(() => withSource(() => editor.current?.jumpToLine(line)));
+  }
+  async function replaceEverywhere(
+    ids: string[],
+    pattern: RegExp,
+    replacement: string,
+    regexp: boolean,
+  ) {
+    protectStorage();
+    const totals = await workspace.replaceEverywhere(ids, pattern, replacement, regexp);
+    if (!totals) return;
+    notify(messages.replacedInDocuments(totals.matches, totals.documents));
+    setFindAllOpen(false);
+  }
   const togglePanel = (next: 'outline' | 'history') =>
     setPanel((current) => (current === next ? null : next));
   const openDocument = (id: string) => {
@@ -850,6 +883,22 @@ export default function App() {
     {
       label: messages.newFromTemplateCommand,
       run: () => setTemplatesOpen(true),
+      disabled: !ready || busy,
+    },
+    {
+      label: messages.findAndReplaceCommand,
+      shortcut: '⌘/Ctrl F',
+      // After the command menu closes and hands focus back, so the find field keeps it.
+      run: () =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => withSource(() => editor.current?.openFind(true))),
+        ),
+      disabled: !active,
+    },
+    {
+      label: messages.findInAllDocumentsCommand,
+      shortcut: '⌘/Ctrl ⇧ F',
+      run: () => setFindAllOpen(true),
       disabled: !ready || busy,
     },
     {
@@ -972,6 +1021,12 @@ export default function App() {
       icon: LayoutTemplate,
       disabled: !ready || busy,
       run: () => setTemplatesOpen(true),
+    },
+    {
+      label: messages.findInAllDocumentsCommand,
+      icon: TextSearch,
+      disabled: !ready || busy,
+      run: () => setFindAllOpen(true),
     },
     {
       label: messages.openMarkdownFiles,
@@ -1530,6 +1585,17 @@ export default function App() {
               notify(messages.compareChangeApplied);
             }}
             onClose={() => setCompare(null)}
+          />
+        </Suspense>
+      )}
+      {findAllMounted && (
+        <Suspense fallback={null}>
+          <FindReplaceDialog
+            open={findAllOpen}
+            documents={documents.map((doc) => (doc.id === active?.id ? active : doc))}
+            onOpenLine={(id, line) => void openAtLine(id, line)}
+            onReplace={replaceEverywhere}
+            onClose={() => setFindAllOpen(false)}
           />
         </Suspense>
       )}

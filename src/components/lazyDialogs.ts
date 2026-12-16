@@ -35,6 +35,9 @@ export const GraphDialog = lazy(() =>
 export const TemplateDialog = lazy(() =>
   import('./TemplateDialog').then((module) => ({ default: module.TemplateDialog })),
 );
+export const FindReplaceDialog = lazy(() =>
+  import('./FindReplaceDialog').then((module) => ({ default: module.FindReplaceDialog })),
+);
 export const TagDialog = lazy(() =>
   import('./TagDialog').then((module) => ({ default: module.TagDialog })),
 );

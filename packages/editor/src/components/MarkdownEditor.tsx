@@ -69,6 +69,7 @@ export function MarkdownEditor({
         if (!readOnly) input.current?.insertText(next);
       },
       jumpToLine: (line) => input.current?.jumpToLine(line),
+      openFind: (replace) => input.current?.openFind(replace && !readOnly),
     }),
     [text, readOnly],
   );

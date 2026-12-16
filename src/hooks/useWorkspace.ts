@@ -1,4 +1,5 @@
 import { renameLinks } from '../lib/docLinks';
+import { replaceMatches } from '../lib/findReplace';
 import type { LocalChange, SyncDocument } from '../lib/sync/engine';
 import { messages } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -344,6 +345,33 @@ export function useWorkspace(initialId: string | null = null) {
         }
       });
       return ok ? count : null;
+    },
+    /**
+     * Replaces every match in the given documents. Each changed document keeps
+     * its previous text as a version first. Resolves to the counts, or null.
+     */
+    replaceEverywhere: async (
+      ids: string[],
+      pattern: RegExp,
+      replacement: string,
+      regexp: boolean,
+    ) => {
+      const totals = { matches: 0, documents: 0 };
+      const wanted = new Set(ids);
+      const ok = await action(async (repo) => {
+        for (const stored of await repo.list()) {
+          if (stored.deletedAt !== null || !wanted.has(stored.id)) continue;
+          const doc = stored.id === current.current?.id ? current.current : stored;
+          const replaced = replaceMatches(doc.content, pattern, replacement, regexp);
+          if (replaced.count === 0) continue;
+          totals.matches += replaced.count;
+          totals.documents += 1;
+          const kept = await repo.checkpoint(doc);
+          const saved = await repo.save({ ...kept, content: replaced.text });
+          if (saved.id === current.current?.id) select(saved);
+        }
+      });
+      return ok ? totals : null;
     },
     /** The library as sync sees it, after saving pending edits. */
     syncDocuments: async (): Promise<SyncDocument[]> => {

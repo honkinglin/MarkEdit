@@ -2,6 +2,8 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Find and replace: a redesigned find bar at the top of the editor with a live match count ("2 of 7"), toggles for case, whole word, and regular expressions, and a collapsible replace row (⌘/Ctrl F, ⌥⌘/Ctrl Alt F, or the command menu, which also reaches it on phones). The package's `MarkdownEditorHandle` gains `openFind(replace?)`.
+- Find and replace in all documents (⌘/Ctrl Shift F, More menu, command menu): matching lines grouped by document with highlights, click to open at that line, and Replace all, which first saves each changed document's text in Version history. `$1` and named groups work with regular expressions. Loaded only when opened.
 - Templates (More menu, command menu, empty library): meeting notes, daily journal, project plan, weekly review, README, and blog post, in English and Chinese, with a live preview and today's date filled in. Loaded only when opened.
 - The welcome document is now a short tour: the command menu, slash menu, rich paste, images, `[[links]]`, folders and tags, the document map, templates, history, backup and sync, and export.
 - Folders: nested folders in the sidebar (collapse, rename, new document here, remove when empty), moving by menu, bulk bar, or drag and drop. Folders are stored on each document, kept in backups, and synced as Dropbox folders (moves in either direction follow; case-only differences are not moves).

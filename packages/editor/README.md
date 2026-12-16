@@ -87,6 +87,7 @@ function Example() {
 - `getValue()`: read content from the latest React commit. Inside `onChange`, use its argument for the newest value.
 - `insertText(text)`: replace the selection in an undoable transaction. Controlled parents must accept the change. No effect in read-only mode.
 - `jumpToLine(line)`: jump to a one-based line and focus the source. Values are truncated and clamped; non-finite values are ignored.
+- `openFind(replace?)`: open the find panel at the top of the source (also ⌘/Ctrl F; ⌥⌘/Ctrl Alt F opens it with the replace field). It shows the match count and toggles for case, whole word, and regular expressions. `replace` is ignored in read-only mode. Switch out of preview-only mode to make it visible.
 
 ### Images and extensions
 

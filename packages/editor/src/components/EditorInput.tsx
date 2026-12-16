@@ -26,6 +26,7 @@ import type { LucideIcon } from 'lucide-react';
 import { InsertDialog } from './InsertDialog';
 import type { InsertKind } from './InsertDialog';
 import { imageFromFile } from '../lib/insertions';
+import { findAndReplace, openFindPanel } from '../lib/searchPanel';
 import { applyFormat, orderedListFormat, prefixFormat } from '../lib/formatting';
 import type { Format } from '../lib/formatting';
 import type { UploadImage } from '../lib/insertions';
@@ -70,6 +71,8 @@ export interface EditorInputHandle {
   reconcile: (text: string) => void;
   jumpToLine: (line: number) => void;
   scrollToLine: (line: number) => void;
+  /** Opens the find panel; `replace` also shows the replace field. */
+  openFind: (replace?: boolean) => void;
 }
 export function EditorInput({
   value,
@@ -207,6 +210,7 @@ export function EditorInput({
     () => [
       ...extraExtensions,
       EditorState.phrases.of(messages.codeMirrorPhrases),
+      findAndReplace(),
       // Markdown-only syntax support avoids eagerly loading HTML/CSS/JS parsers.
       markdownLanguage,
       Prec.high(keymap.of(markdownKeymap)),
@@ -325,6 +329,9 @@ export function EditorInput({
       },
       getValue() {
         return view.current?.state.doc.toString() ?? value;
+      },
+      openFind(replace = false) {
+        if (view.current) openFindPanel(view.current, replace);
       },
       insertText(text) {
         insert(text);
