@@ -39,6 +39,7 @@ import {
   Waypoints,
   LayoutTemplate,
   TextSearch,
+  Presentation,
 } from 'lucide-react';
 import { MarkdownEditor } from './components/MarkdownEditor';
 import type { MarkdownEditorHandle } from './components/MarkdownEditor';
@@ -79,6 +80,7 @@ import {
   GraphDialog,
   TemplateDialog,
   FindReplaceDialog,
+  PresentationView,
   useOpened,
   CommandMenu,
   preloadCommandMenu,
@@ -163,6 +165,8 @@ export default function App() {
   const templatesMounted = useOpened(templatesOpen);
   const [findAllOpen, setFindAllOpen] = useState(false);
   const findAllMounted = useOpened(findAllOpen);
+  const [presenting, setPresenting] = useState(false);
+  const presentMounted = useOpened(presenting);
   const narrow = useMediaQuery(NARROW_QUERY);
   const keyboard = useSoftKeyboard(narrow);
   const [mode, setMode] = useState<Mode>(() =>
@@ -895,6 +899,7 @@ export default function App() {
         ),
       disabled: !active,
     },
+    { label: messages.presentCommand, run: () => setPresenting(true), disabled: !active },
     {
       label: messages.findInAllDocumentsCommand,
       shortcut: '⌘/Ctrl ⇧ F',
@@ -1021,6 +1026,12 @@ export default function App() {
       icon: LayoutTemplate,
       disabled: !ready || busy,
       run: () => setTemplatesOpen(true),
+    },
+    {
+      label: messages.presentCommand,
+      icon: Presentation,
+      disabled: !active,
+      run: () => setPresenting(true),
     },
     {
       label: messages.findInAllDocumentsCommand,
@@ -1596,6 +1607,18 @@ export default function App() {
             onOpenLine={(id, line) => void openAtLine(id, line)}
             onReplace={replaceEverywhere}
             onClose={() => setFindAllOpen(false)}
+          />
+        </Suspense>
+      )}
+      {presentMounted && (
+        <Suspense fallback={null}>
+          <PresentationView
+            open={presenting && !!active}
+            markdown={linkedPreview}
+            title={active?.name.replace(/\.md$/i, '') ?? ''}
+            locale={language}
+            resolveImage={resolveAsset}
+            onClose={() => setPresenting(false)}
           />
         </Suspense>
       )}

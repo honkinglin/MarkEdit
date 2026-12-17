@@ -2588,3 +2588,99 @@ body.resizing .pane-splitter {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Presentation */
+.presentation {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+.presentation[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.presentation::backdrop {
+  background: var(--bg);
+}
+.presentation:focus {
+  outline: none;
+}
+.presentation .slide {
+  display: grid;
+  align-items: center;
+  overflow: auto;
+  padding: clamp(16px, 5vh, 64px) clamp(16px, 6vw, 96px) 0;
+  touch-action: pan-y;
+}
+.presentation .slide .markdown-body {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0;
+  font-size: clamp(17px, 1.2vw + 1.4vh + 4px, 34px);
+  line-height: 1.6;
+}
+.presentation .slide .markdown-body h1 {
+  font-size: 2.2em;
+  letter-spacing: -0.02em;
+}
+.presentation .slide .markdown-body img {
+  max-height: 60dvh;
+}
+.presentation-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  color: var(--muted);
+}
+.presentation-bar button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.presentation-bar button:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--text);
+}
+.presentation-bar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.presentation-bar button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.presentation-count {
+  min-width: 96px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.presentation-progress {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  transition: width 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .presentation-progress {
+    transition: none;
+  }
+}

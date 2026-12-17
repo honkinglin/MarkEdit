@@ -38,6 +38,9 @@ export const TemplateDialog = lazy(() =>
 export const FindReplaceDialog = lazy(() =>
   import('./FindReplaceDialog').then((module) => ({ default: module.FindReplaceDialog })),
 );
+export const PresentationView = lazy(() =>
+  import('./PresentationView').then((module) => ({ default: module.PresentationView })),
+);
 export const TagDialog = lazy(() =>
   import('./TagDialog').then((module) => ({ default: module.TagDialog })),
 );

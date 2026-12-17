@@ -184,6 +184,37 @@ An opening paragraph that tells readers why this matters.
 ## Wrapping up
 `,
   },
+  {
+    id: 'slides',
+    title: 'Slides',
+    description: 'A short talk; present it from the More menu.',
+    name: () => 'Slides',
+    content: (date) => `# Talk title
+
+A subtitle · ${date}
+
+---
+
+## Why this matters
+
+- One idea per slide
+- Separate slides with a line that holds only \`---\`, with a blank line above it
+
+---
+
+## How it works
+
+1. Write in Markdown
+2. Choose **Present as slides**
+3. Use the arrow keys, or swipe on a phone
+
+---
+
+## Thank you
+
+Questions?
+`,
+  },
 ];
 
 const zh: Template[] = [
@@ -353,6 +384,37 @@ draft: true
 ## 例子
 
 ## 总结
+`,
+  },
+  {
+    id: 'slides',
+    title: '幻灯片',
+    description: '一份简短的演讲稿，可从"更多"菜单开始演示。',
+    name: () => '幻灯片',
+    content: (date) => `# 演讲标题
+
+副标题 · ${date}
+
+---
+
+## 为什么重要
+
+- 每页只讲一个要点
+- 用只有 \`---\` 的一行分隔幻灯片，上面空一行
+
+---
+
+## 怎么用
+
+1. 用 Markdown 写内容
+2. 选择**以幻灯片演示**
+3. 用方向键翻页，手机上左右滑动
+
+---
+
+## 谢谢
+
+有问题吗？
 `,
   },
 ];

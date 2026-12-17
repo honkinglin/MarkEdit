@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isoDate, templates } from './templates';
+import { splitSlides } from './slides';
 import { splitFrontMatter } from '../../packages/editor/src/lib/markdown';
 
 describe('templates', () => {
@@ -31,6 +32,13 @@ describe('templates', () => {
       const post = templates(locale).find((template) => template.id === 'post')!;
       const { frontMatter } = splitFrontMatter(post.content('2026-12-15'));
       expect(frontMatter?.fields).toContainEqual(['date', '2026-12-15']);
+    }
+  });
+
+  it('splits the slides template into slides', () => {
+    for (const locale of ['en', 'zh'] as const) {
+      const deck = templates(locale).find((template) => template.id === 'slides')!;
+      expect(splitSlides(deck.content('2026-12-15'))).toHaveLength(4);
     }
   });
 });
