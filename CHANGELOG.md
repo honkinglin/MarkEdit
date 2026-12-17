@@ -18,6 +18,7 @@
 - Compare versions: Version history compares any version with the current text (line diff with context), and each change can be taken back on its own. A document's ⋯ menu compares it with the open document.
 - Sync conflicts show a banner that opens the two versions side by side; keep parts of either, then move the extra copy to the trash.
 - Sync code loads only once Dropbox is connected (about 3 KB less in the initial bundle).
+- Typing while a sync pass, document switch, or other library action is running is no longer lost: it is applied once the action finishes (or saved to the document it was meant for), and a conflict is shown if the action changed the same text.
 - Typing into the command menu right as it opens no longer gets erased (Enter could run the wrong command).
 - On phones, labelled buttons in dialogs and banners (such as Back up now) are no longer squeezed into an icon-sized box.
 - Optional Dropbox sync (App folder, PKCE, no server): documents sync as `.md` files and images under `/assets`, on load, after edits, on focus, and every minute. Conflicts keep both versions, pulled text replaces local text only with a snapshot kept, and sync pauses instead of trashing many documents whose files vanished at once. Enabled when the build has `VITE_DROPBOX_APP_KEY`.

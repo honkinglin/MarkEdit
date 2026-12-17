@@ -39,6 +39,10 @@ export function useWorkspace(initialId: string | null = null) {
   const tail = useRef(Promise.resolve());
   const channel = useRef<BroadcastChannel | null>(null);
   const actionLock = useRef(false);
+  /** Typing that arrived while an action held the lock, with the text it started from. */
+  const held = useRef<{ id: string; base: DocumentInput; patch: Partial<DocumentInput> } | null>(
+    null,
+  );
 
   const select = useCallback((doc: DocumentRecord | null) => {
     current.current = doc;
@@ -182,8 +186,12 @@ export function useWorkspace(initialId: string | null = null) {
   useEffect(() => {
     // Store unsaved text synchronously; IndexedDB may not finish before the page goes away.
     const rescue = () => {
-      const doc = current.current;
-      if (!dirty.current || !doc) return true;
+      const typed = held.current;
+      const doc =
+        typed && current.current?.id === typed.id
+          ? { ...current.current, ...typed.patch }
+          : current.current;
+      if ((!dirty.current && !typed) || !doc) return true;
       return writeRescue({
         id: doc.id,
         revision: doc.revision,
@@ -256,7 +264,19 @@ export function useWorkspace(initialId: string | null = null) {
   }, [flush, refresh, report, select]);
 
   function edit(patch: Partial<DocumentInput>) {
-    if (!current.current || actionLock.current) return;
+    if (!current.current) return;
+    if (actionLock.current) {
+      // The action may replace the open document; keep the typing and apply it afterwards.
+      const open = current.current;
+      if (held.current?.id !== open.id)
+        held.current = {
+          id: open.id,
+          base: { name: open.name, content: open.content, folder: open.folder },
+          patch: {},
+        };
+      held.current.patch = { ...held.current.patch, ...patch };
+      return;
+    }
     current.current = { ...current.current, ...patch };
     dirty.current = true;
     setActive(current.current);
@@ -281,7 +301,39 @@ export function useWorkspace(initialId: string | null = null) {
     } finally {
       actionLock.current = false;
       setBusy(false);
+      replay();
     }
+  }
+  /** Applies typing held during an action to the document as the action left it. */
+  function replay() {
+    const typed = held.current;
+    held.current = null;
+    if (!typed) return;
+    const fields = Object.keys(typed.patch) as (keyof DocumentInput)[];
+    const open = current.current;
+    if (open?.id === typed.id) {
+      const moved = fields.some((field) => open[field] !== typed.base[field]);
+      edit(typed.patch);
+      // The action changed the same text underneath; let the person choose which to keep.
+      if (moved) report(new ConflictError());
+      return;
+    }
+    // Another document is open now; store the typing with the one it was meant for.
+    const job = tail.current.then(async () => {
+      const repo = repository.current;
+      const stored = repo && (await repo.get(typed.id));
+      if (!repo || !stored || stored.deletedAt !== null) return;
+      if (fields.some((field) => stored[field] !== typed.base[field]))
+        await repo.create({
+          name: messages.conflictFilename(stored.name.replace(/\.md$/i, '')),
+          content: typed.patch.content ?? stored.content,
+          folder: stored.folder,
+        });
+      else await repo.save({ ...stored, ...typed.patch });
+      await refresh();
+      notify();
+    });
+    tail.current = job.catch(report);
   }
   return {
     documents,

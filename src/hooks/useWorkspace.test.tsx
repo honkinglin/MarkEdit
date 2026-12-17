@@ -42,6 +42,22 @@ afterEach(async () => {
 });
 
 describe('工作台保存与切换', () => {
+  it('saves typing that arrives while another document is opening', async () => {
+    await mount();
+    const firstId = api.active!.id;
+    await act(async () => {
+      await api.create({ name: 'b.md', content: 'b' });
+    });
+    await act(async () => {
+      const switching = api.switchDocument(firstId);
+      api.edit({ content: 'b, typed late' });
+      await switching;
+      await api.flush();
+    });
+    expect(api.active!.id).toBe(firstId);
+    const late = api.documents.find((doc) => doc.name === 'b.md')!;
+    expect(late.content).toBe('b, typed late');
+  });
   it('输入后立即新建仍保存原文，切换回来内容不串到新文档', async () => {
     await mount();
     const originalId = api.active!.id;
@@ -257,6 +273,43 @@ describe('sync', () => {
       await api.unlinkSync();
     });
     expect((await repo.get(id))!.sync).toBeUndefined();
+    repo.close();
+  });
+
+  it('keeps typing that arrives while a sync pass is being applied', async () => {
+    await mount();
+    const id = api.active!.id;
+    const { revision } = (await api.syncDocuments()).find((doc) => doc.id === id)!;
+    await act(async () => {
+      const pass = api.applySync([{ kind: 'link', id, revision, sync: link }]);
+      api.edit({ content: '# Written on the laptop' });
+      await pass;
+    });
+    expect(api.active!.content).toBe('# Written on the laptop');
+    expect(api.conflict).toBe(false);
+    await act(async () => {
+      await api.flush();
+    });
+    const repo = await openRepository();
+    expect(await repo.get(id)).toMatchObject({ content: '# Written on the laptop', sync: link });
+    repo.close();
+  });
+
+  it('flags a conflict when a pull changes the text being typed into', async () => {
+    await mount();
+    const id = api.active!.id;
+    const { revision } = (await api.syncDocuments()).find((doc) => doc.id === id)!;
+    await act(async () => {
+      const pass = api.applySync([
+        { kind: 'pull', id, revision, name: 'Getting started.md', content: 'phone', sync: link },
+      ]);
+      api.edit({ content: 'laptop' });
+      await pass;
+    });
+    expect(api.active!.content).toBe('laptop');
+    expect(api.conflict).toBe(true);
+    const repo = await openRepository();
+    expect((await repo.get(id))!.content).toBe('phone');
     repo.close();
   });
 
