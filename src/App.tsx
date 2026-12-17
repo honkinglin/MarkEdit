@@ -46,7 +46,6 @@ import type { MarkdownEditorHandle } from './components/MarkdownEditor';
 import { MarkdownPreview } from './components/MarkdownPreview';
 import { DocumentSidebar } from './components/DocumentSidebar';
 import type { Command } from './components/CommandMenu';
-import { Outline } from './components/Outline';
 import { StatusBar } from './components/StatusBar';
 import type { EditorView } from '@codemirror/view';
 import { editTable, tableEdits, writingExtensions } from './lib/editorExtensions';
@@ -54,7 +53,6 @@ import type { CursorInfo } from './lib/editorExtensions';
 import { readGoals, writeGoals } from './lib/writingStats';
 import { linkName, linkDocuments, linksTo, renameLinks } from './lib/docLinks';
 import { HistoryPanel } from './components/HistoryPanel';
-import { SharedView } from './components/SharedView';
 import type { IncomingShare } from './components/SharedView';
 import { decodeShare, shareData } from './lib/share';
 import { onInstallAvailable, registerServiceWorker } from './lib/pwa';
@@ -81,6 +79,8 @@ import {
   TemplateDialog,
   FindReplaceDialog,
   PresentationView,
+  Outline,
+  SharedView,
   useOpened,
   CommandMenu,
   preloadCommandMenu,
@@ -819,6 +819,23 @@ export default function App() {
     const target = previewContainer.current?.querySelector<HTMLElement>(`[id="${heading.id}"]`);
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
+  /** Moves an outline section; resolves to its new index in the outline, or null. */
+  async function moveOutlineSection(from: number, to: number) {
+    const expected = headings[from]?.line;
+    const { moveSection, sectionHeadings } = await import('./lib/sectionMove');
+    // Only while the outline matches the text, so indexes point at the right headings.
+    const doc = workspace.peek();
+    if (!doc || outline.content !== doc.content) return null;
+    if (sectionHeadings(doc.content)[from]?.line !== expected) return null;
+    const moved = moveSection(doc.content, from, to);
+    if (!moved) return null;
+    workspace.edit({ content: moved.content });
+    if (view !== 'preview') editor.current?.scrollToLine(moved.line);
+    const index = sectionHeadings(moved.content).findIndex(
+      (heading) => heading.line === moved.line,
+    );
+    return index < 0 ? null : index;
+  }
   /** Double-clicking the preview opens the matching source line in the editor. */
   function revealSource(event: ReactMouseEvent<HTMLElement>) {
     const target = event.target as HTMLElement;
@@ -1452,7 +1469,14 @@ export default function App() {
                     <X size={14} />
                   </button>
                   {panel === 'outline' ? (
-                    <Outline headings={headings} activeId={activeHeading} onJump={jump} />
+                    <Suspense fallback={null}>
+                      <Outline
+                        headings={headings}
+                        activeId={activeHeading}
+                        onJump={jump}
+                        onMove={moveOutlineSection}
+                      />
+                    </Suspense>
                   ) : (
                     <HistoryPanel
                       document={active}
@@ -1703,19 +1727,21 @@ export default function App() {
         </Suspense>
       )}
       {incoming && (
-        <SharedView
-          share={incoming}
-          locale={language}
-          busy={busy || !ready}
-          onSave={(document: SharedDocument) =>
-            void workspace.create(document).then((created) => {
-              if (!created) return;
-              closeShared();
-              notify(messages.sharedCopySaved);
-            })
-          }
-          onClose={closeShared}
-        />
+        <Suspense fallback={null}>
+          <SharedView
+            share={incoming}
+            locale={language}
+            busy={busy || !ready}
+            onSave={(document: SharedDocument) =>
+              void workspace.create(document).then((created) => {
+                if (!created) return;
+                closeShared();
+                notify(messages.sharedCopySaved);
+              })
+            }
+            onClose={closeShared}
+          />
+        </Suspense>
       )}
     </div>
   );

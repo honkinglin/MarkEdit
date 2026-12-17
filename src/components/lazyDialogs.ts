@@ -41,6 +41,14 @@ export const FindReplaceDialog = lazy(() =>
 export const PresentationView = lazy(() =>
   import('./PresentationView').then((module) => ({ default: module.PresentationView })),
 );
+/** The outline panel starts closed, so it loads when first opened. */
+export const Outline = lazy(() =>
+  import('./Outline').then((module) => ({ default: module.Outline })),
+);
+/** Only for visitors arriving through a shared link. */
+export const SharedView = lazy(() =>
+  import('./SharedView').then((module) => ({ default: module.SharedView })),
+);
 export const TagDialog = lazy(() =>
   import('./TagDialog').then((module) => ({ default: module.TagDialog })),
 );

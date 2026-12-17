@@ -215,6 +215,12 @@ export const en = {
   replacedInDocuments: (matches: number, documents: number) =>
     `Replaced ${matches.toLocaleString('en')} ${matches === 1 ? 'match' : 'matches'} in ${documents.toLocaleString('en')} ${documents === 1 ? 'document' : 'documents'}`,
   newFromTemplate: 'New from template',
+  moveSectionHint: 'Drag to move this section, or press Alt with the up or down arrow.',
+  moveSectionUp: (name: string) => `Move “${name}” up`,
+  moveSectionDown: (name: string) => `Move “${name}” down`,
+  sectionMovedUp: (name: string) => `Moved “${name}” up`,
+  sectionMovedDown: (name: string) => `Moved “${name}” down`,
+  sectionMoved: (name: string) => `Moved “${name}”`,
   presentCommand: 'Present as slides',
   presentationOf: (name: string) => `Presentation of ${name}`,
   slide: 'slide',

@@ -2,6 +2,7 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Reorder sections from the outline: drag a heading, press Alt+↑/↓, or use its arrows (shown on touch screens) to move it with everything under it. Screen readers hear the move; focus stays on the section; undo works. The outline and the shared-link view now load when first used, keeping the initial bundle smaller than before.
 - Present as slides (More menu, command menu): the open document full screen, split at `---` lines (or at level 1 and 2 headings), with keyboard, swipe, and full-screen controls, a slide counter, and a progress bar. A Slides template shows the format. Loaded only when used.
 - Find and replace: a redesigned find bar at the top of the editor with a live match count ("2 of 7"), toggles for case, whole word, and regular expressions, and a collapsible replace row (⌘/Ctrl F, ⌥⌘/Ctrl Alt F, or the command menu, which also reaches it on phones). The package's `MarkdownEditorHandle` gains `openFind(replace?)`.
 - Find and replace in all documents (⌘/Ctrl Shift F, More menu, command menu): matching lines grouped by document with highlights, click to open at that line, and Replace all, which first saves each changed document's text in Version history. `$1` and named groups work with regular expressions. Loaded only when opened.

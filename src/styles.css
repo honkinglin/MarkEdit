@@ -1041,24 +1041,86 @@ body.resizing .pane-splitter {
 .outline-list {
   padding: 8px 4px;
 }
-.outline-list button {
+.outline-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  border-radius: 6px;
+}
+.outline-item.dragging {
+  opacity: 0.45;
+}
+.outline-item.drop-before::before,
+.outline-item.drop-after::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.outline-item.drop-before::before {
+  top: -1px;
+}
+.outline-item.drop-after::after {
+  bottom: -1px;
+}
+.outline-jump {
   display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   text-align: left;
-  padding: 6px 10px;
+  padding: 6px 10px 6px 12px;
   font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
   color: var(--muted);
+  border-radius: 6px;
 }
-.outline-list button:hover {
+.outline-jump[draggable='true'] {
+  cursor: grab;
+}
+.outline-jump:hover {
   color: var(--accent);
 }
-.outline-list button[aria-current='location'] {
+.outline-jump[aria-current='location'] {
   color: var(--accent);
   background: var(--active);
-  border-radius: 6px;
   font-weight: 600;
+}
+.outline-move {
+  display: flex;
+  flex: none;
+  opacity: 0;
+}
+.outline-item:hover .outline-move,
+.outline-item:focus-within .outline-move {
+  opacity: 1;
+}
+.outline-move button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.outline-move button:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--hover);
+}
+.outline-move button:disabled {
+  opacity: 0.3;
+}
+@media (pointer: coarse) {
+  .outline-move {
+    opacity: 1;
+  }
+  .outline-move button {
+    width: 36px;
+    height: 36px;
+  }
 }
 .snapshot-button {
   margin: 12px 12px 0;

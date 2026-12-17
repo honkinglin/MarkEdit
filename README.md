@@ -23,14 +23,14 @@ The same editing capabilities are available as standalone React editor and previ
 
 ## Built for thoughtful writing
 
-| Capability               | What you get                                                                                                                                        |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Focused editing**      | CodeMirror 6, formatting tools and shortcuts, search and replace, undo and redo, edit, split, preview, and focus modes, and typewriter scrolling.   |
-| **Rich expression**      | GFM tables and task lists, KaTeX formulas, Mermaid diagrams, and on-demand syntax highlighting.                                                     |
-| **Organized documents**  | Multiple documents, search, autosave, trash, version snapshots, and cross-tab synchronization.                                                      |
-| **Long-form navigation** | A heading outline that follows your position, unique anchors, source and preview navigation, and synchronized scrolling.                            |
-| **Portable content**     | Open and drop .md files, save back to them in Chromium browsers, Markdown, zip, HTML, and PDF export, copy as rich text, local images, and backups. |
-| **Everyday comfort**     | A command menu that also searches your documents, keyboard shortcuts, light and dark themes, adjustable panes, and responsive layouts.              |
+| Capability               | What you get                                                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Focused editing**      | CodeMirror 6, formatting tools and shortcuts, search and replace, undo and redo, edit, split, preview, and focus modes, and typewriter scrolling.                                                    |
+| **Rich expression**      | GFM tables and task lists, KaTeX formulas, Mermaid diagrams, and on-demand syntax highlighting.                                                                                                      |
+| **Organized documents**  | Multiple documents, search, autosave, trash, version snapshots, and cross-tab synchronization.                                                                                                       |
+| **Long-form navigation** | A heading outline that follows your position and reorders whole sections (drag, Alt+↑/↓, or the arrows on touch screens), unique anchors, source and preview navigation, and synchronized scrolling. |
+| **Portable content**     | Open and drop .md files, save back to them in Chromium browsers, Markdown, zip, HTML, and PDF export, copy as rich text, local images, and backups.                                                  |
+| **Everyday comfort**     | A command menu that also searches your documents, keyboard shortcuts, light and dark themes, adjustable panes, and responsive layouts.                                                               |
 
 ### Your documents stay in your browser
 
@@ -49,6 +49,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 ### Organize your library
 
 - **Find and replace.** ⌘/Ctrl F opens a find bar at the top of the editor with a match count and toggles for case, whole word, and regular expressions; ⌥⌘/Ctrl Alt F also shows the replace field. ⌘/Ctrl Shift F (or More menu → Find and replace in all documents) searches every document, lists matching lines (click one to open it there), and replaces everywhere at once; each changed document keeps its previous text in Version history.
+- **Reorder sections.** In the outline, drag a heading, press Alt+↑/↓ on it, or use its arrows (always shown on touch screens) to move the heading with everything under it, subsections included. A section moves among its siblings with the keyboard; dragging can place it anywhere. ⌘/Ctrl Z undoes a move.
 - **Present as slides.** More menu → Present as slides shows the open document full screen, one slide at a time. A line holding only `---` (with a blank line above it) starts a new slide; documents without one get a slide per level 1 or 2 heading. Arrow keys, Space, Home/End, or a swipe move between slides; F toggles full screen and Esc ends. Loaded only when used.
 - **Templates.** More menu → New from template starts a document from meeting notes, a daily journal, a project plan, a weekly review, a README, a blog post (with front matter), or slides, filled in with today's date and previewed before you choose.
 - **Folders.** Create folders (and subfolders) from the sidebar, then move documents with a row's ⋯ menu, the bulk bar, or by dragging. Folders can be collapsed and renamed, and they sync as Dropbox folders and travel with backups. Searching or filtering by tag lists documents flat with their folder.

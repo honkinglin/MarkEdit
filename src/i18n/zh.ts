@@ -200,6 +200,12 @@ export const zh = {
   replacedInDocuments: (matches: number, documents: number) =>
     `已在 ${documents} 篇文档中替换 ${matches} 处`,
   newFromTemplate: '从模板新建',
+  moveSectionHint: '拖动可移动这一节，也可以按 Alt 加上下方向键。',
+  moveSectionUp: (name: string) => `上移“${name}”`,
+  moveSectionDown: (name: string) => `下移“${name}”`,
+  sectionMovedUp: (name: string) => `已上移“${name}”`,
+  sectionMovedDown: (name: string) => `已下移“${name}”`,
+  sectionMoved: (name: string) => `已移动“${name}”`,
   presentCommand: '以幻灯片演示',
   presentationOf: (name: string) => `演示：${name}`,
   slide: '幻灯片',

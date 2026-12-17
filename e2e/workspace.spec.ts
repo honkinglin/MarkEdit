@@ -190,7 +190,7 @@ test('Desktop Markdown commands and responsive outline navigation', async ({ pag
   await replaceMarkdown(page, 'Markdown source', '# Repeated\n\n## Repeated\n\n## Last');
   await openPanel(page, 'Document outline');
   const outline = page.getByRole('navigation', { name: 'Document outline' });
-  await expect(outline.getByRole('button')).toHaveText(['Repeated', 'Repeated', 'Last']);
+  await expect(outline.locator('.outline-jump')).toHaveText(['Repeated', 'Repeated', 'Last']);
   await outline.getByRole('button', { name: 'Last', exact: true }).click();
   await expect(input).toBeFocused();
   await expect(outline.getByRole('button', { name: 'Last', exact: true })).toHaveAttribute(
