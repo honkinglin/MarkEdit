@@ -44,7 +44,7 @@ describe('slash menu', () => {
 
   it('filters by name and by keywords such as Markdown syntax', () => {
     const labels = (text: string) => complete(text).result?.options.map((option) => option.label);
-    expect(labels('/tab|')).toEqual(['Table']);
+    expect(labels('/tab|')).toEqual(['Table', 'Table of contents']);
     expect(labels('/h2|')).toEqual(['Heading 2']);
     expect(labels('/mermaid|')).toEqual(['Mermaid diagram']);
     expect(labels('/warn|')).toEqual(['Callout']);
@@ -64,5 +64,12 @@ describe('slash menu', () => {
       selected: 'Column 1',
     });
     expect(complete('/img|').pick('Image').selected).toBe('https://');
+  });
+
+  it('builds a table of contents from the document', () => {
+    expect(complete('# Doc\n\n/toc|\n\n## One\n### Two').pick('Table of contents').doc).toBe(
+      '# Doc\n\n- [One](#one)\n  - [Two](#two)\n\n## One\n### Two',
+    );
+    expect(complete('/目录|').pick('Table of contents').doc).toBe('- ');
   });
 });

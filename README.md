@@ -63,6 +63,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 ### Writing aids
 
 - **Slash menu.** Type `/` at the start of a line to insert a heading, list, table, code block, formula, diagram, image, link, or today's date; keep typing to filter (Markdown syntax such as `/##` or `/table` works too).
+- **Table of contents.** Type `/toc` on an empty line to insert a linked list of the document's headings (levels 1–3; a lone title is left out). Links use GitHub's anchors (`#my-heading`), so they work in the preview, in HTML exports, and on GitHub. After changing headings, run **Update table of contents** from the command menu to rebuild the list in place.
 - **Jump from the preview to the source.** Double-click any part of the preview to open that line in the editor.
 - **Export to Word.** The Export menu writes a .docx with headings, lists, tables, code, links, callouts, real Word footnotes, local images, and diagrams as pictures (formulas keep their TeX source).
 - **Text settings.** Choose the editor font (monospace, sans-serif, or serif), text size, and line width from the More menu; the choices are remembered.

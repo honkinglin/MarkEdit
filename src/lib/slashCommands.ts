@@ -7,6 +7,7 @@ import type { Completion, CompletionContext, CompletionResult } from '@codemirro
 import { syntaxTree } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
 import { messages } from '../i18n';
+import { tableOfContents } from './toc';
 
 /** Where the cursor goes in a template; a second marker selects the text between them. */
 const CURSOR = '\u0000';
@@ -17,7 +18,8 @@ interface SlashCommand {
   syntax: string;
   /** Extra words to match, e.g. English names and Markdown syntax. */
   keywords: string;
-  template: () => string;
+  /** Receives the document's text, for blocks built from it. */
+  template: (document: string) => string;
 }
 
 const today = () => {
@@ -119,6 +121,12 @@ export const slashCommands: SlashCommand[] = [
     template: () => `[${CURSOR}${messages.slashLinkText}${CURSOR}](https://)`,
   },
   {
+    label: () => messages.slashToc,
+    syntax: '[TOC]',
+    keywords: 'toc table contents outline index 目录',
+    template: (document) => `${tableOfContents(document) || '- '}${CURSOR}`,
+  },
+  {
     label: () => messages.slashDate,
     syntax: '',
     keywords: 'date today time',
@@ -174,7 +182,7 @@ export function slashCompletions(context: CompletionContext): CompletionResult |
       label: command.label(),
       detail: command.syntax,
       apply: (view: EditorView, _completion: Completion, _from: number, to: number) =>
-        insertTemplate(view, command.template(), slash, to),
+        insertTemplate(view, command.template(view.state.doc.toString()), slash, to),
     }));
   if (!options.length) return null;
   // Options are filtered here (labels and keywords), so CodeMirror shows them as given.

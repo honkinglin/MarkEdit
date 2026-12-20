@@ -18,6 +18,19 @@ describe('Markdown AST 目录', () => {
     expect(new Set(headings.map((heading) => heading.id)).size).toBe(headings.length);
     expect(headings.map((heading) => heading.id)).toContain('heading-中文');
   });
+  it('GitHub 风格的 slug：小写、去标点、空格变连字符、重复加序号', () => {
+    const headings = getHeadings(
+      '# Hello, World!\n# Hello World\n# Hello World\n# hello-world-1\n# 中文 标题\n# `code` & more',
+    );
+    expect(headings.map((heading) => heading.slug)).toEqual([
+      'hello-world',
+      'hello-world-1',
+      'hello-world-2',
+      'hello-world-1-1',
+      '中文-标题',
+      'code--more',
+    ]);
+  });
   it('目录文本不含内联 Markdown 标记，目录与预览使用相同 ID', () => {
     const content = '# **标题** 与 [链接](https://example.com)\n\n## 标题\n\n## 标题';
     const headings = getHeadings(content);

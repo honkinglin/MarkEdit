@@ -20,12 +20,31 @@ export async function cleanPreview(article: HTMLElement): Promise<HTMLElement> {
     .forEach((node) => node.remove());
   clone.querySelectorAll('.katex-mathml').forEach((node) => node.replaceWith(...node.childNodes));
   clone.querySelectorAll('annotation').forEach((node) => node.remove());
+  // GitHub-style anchors (#my-heading) point at the heading's own id in the export.
+  const ids = new Set(Array.from(clone.querySelectorAll('[id]'), (node) => node.id));
+  const slugs = new Map(
+    Array.from(clone.querySelectorAll<HTMLElement>('[data-slug]'), (node) => [
+      node.dataset.slug!,
+      node.id,
+    ]),
+  );
+  clone.querySelectorAll('a[href^="#"]').forEach((link) => {
+    let slug = link.getAttribute('href')!.slice(1);
+    try {
+      slug = decodeURIComponent(slug);
+    } catch {
+      return;
+    }
+    const id = slugs.get(slug);
+    if (id && !ids.has(slug)) link.setAttribute('href', `#${id}`);
+  });
   clone
-    .querySelectorAll('[data-source-line], [data-source-end], [data-heading-text]')
+    .querySelectorAll('[data-source-line], [data-source-end], [data-heading-text], [data-slug]')
     .forEach((node) => {
       node.removeAttribute('data-source-line');
       node.removeAttribute('data-source-end');
       node.removeAttribute('data-heading-text');
+      node.removeAttribute('data-slug');
     });
   await Promise.all(
     Array.from(clone.querySelectorAll('img'), async (image) => {

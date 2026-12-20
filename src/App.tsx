@@ -836,6 +836,19 @@ export default function App() {
     );
     return index < 0 ? null : index;
   }
+  async function updateToc() {
+    const { updateTableOfContents } = await import('./lib/toc');
+    const doc = workspace.peek();
+    if (!doc) return;
+    const updated = updateTableOfContents(doc.content);
+    if (!updated || updated === 'current') {
+      notify(updated ? messages.tocCurrent : messages.tocMissing);
+      return;
+    }
+    workspace.edit({ content: updated.content });
+    if (view !== 'preview') editor.current?.scrollToLine(updated.line);
+    notify(messages.tocUpdated);
+  }
   /** Double-clicking the preview opens the matching source line in the editor. */
   function revealSource(event: ReactMouseEvent<HTMLElement>) {
     const target = event.target as HTMLElement;
@@ -917,6 +930,7 @@ export default function App() {
       disabled: !active,
     },
     { label: messages.presentCommand, run: () => setPresenting(true), disabled: !active },
+    { label: messages.updateTocCommand, run: () => void updateToc(), disabled: !active || busy },
     {
       label: messages.findInAllDocumentsCommand,
       shortcut: '⌘/Ctrl ⇧ F',

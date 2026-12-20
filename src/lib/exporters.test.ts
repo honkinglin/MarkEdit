@@ -27,6 +27,19 @@ describe('exporters', () => {
     expect(clean.querySelector('h2')?.id).toBe('a');
   });
 
+  it('points GitHub-style heading links at the exported heading ids', async () => {
+    const clean = await cleanPreview(
+      article(
+        '<ul><li><a href="#%E4%B8%AD%E6%96%87">中文</a></li><li><a href="#missing">x</a></li></ul>' +
+          '<h2 id="p-heading-中文" data-slug="中文">中文</h2>',
+      ),
+    );
+    const links = clean.querySelectorAll('a');
+    expect(links[0].getAttribute('href')).toBe('#p-heading-中文');
+    expect(links[1].getAttribute('href')).toBe('#missing');
+    expect(clean.querySelector('[data-slug]')).toBeNull();
+  });
+
   it('embeds local images and restores remote sources', async () => {
     const path = await saveImage(new Blob([new Uint8Array([1, 2])], { type: 'image/png' }));
     const clean = await cleanPreview(

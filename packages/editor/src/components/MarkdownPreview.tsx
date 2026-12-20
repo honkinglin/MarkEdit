@@ -48,7 +48,10 @@ function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): C
             if (!local || event.defaultPrevented) return;
             const id = decodeURIComponent(href.slice(1));
             const root = event.currentTarget.closest('.markdown-body');
-            const target = root?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
+            // GitHub-style heading anchors (#my-heading) work too, e.g. in a table of contents.
+            const target =
+              root?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`) ??
+              root?.querySelector<HTMLElement>(`[data-slug="${CSS.escape(id)}"]`);
             if (!target) return;
             event.preventDefault();
             scrollWithin(target);
@@ -177,6 +180,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
         text: node.dataset.headingText ?? '',
         depth: Number(node.tagName.slice(1)),
         line: Number(node.dataset.sourceLine ?? 1),
+        slug: node.dataset.slug ?? '',
       })),
     );
   }, [value, prefix, onHeadings]);

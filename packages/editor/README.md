@@ -107,11 +107,11 @@ const headings = getHeadings('# Heading', prefix);
 <MarkdownPreview value="# Heading" headingPrefix={prefix} theme="light" />;
 ```
 
-Required prop: `value: string`. Optional props: `locale`, `theme`, `className`, `style`, `headingPrefix`, `onHeadings`, and `resolveImage`. `resolveImage(src)` may return a URL, a promise of one, or `undefined` to keep the source; use it to display locally stored images. Keep the function identity stable. By default, each preview generates its own prefix with React `useId`; hosts must keep custom prefixes unique. `getHeadings(value, prefix = '', locale = 'en')` returns `{ id, text, depth, line }[]` without reading the DOM.
+Required prop: `value: string`. Optional props: `locale`, `theme`, `className`, `style`, `headingPrefix`, `onHeadings`, and `resolveImage`. `resolveImage(src)` may return a URL, a promise of one, or `undefined` to keep the source; use it to display locally stored images. Keep the function identity stable. By default, each preview generates its own prefix with React `useId`; hosts must keep custom prefixes unique. `getHeadings(value, prefix = '', locale = 'en')` returns `{ id, text, depth, line, slug }[]` without reading the DOM; `slug` is the GitHub-style anchor (`my-heading`), and in-document links to it (`[Jump](#my-heading)`) scroll the preview to that heading.
 
 ### Reuse the rendered outline
 
-Pass `onHeadings={(headings) => ...}` to receive `{ id, text, depth, line }[]` after the preview commits. This reuses heading metadata from the rendered document and avoids a second Markdown parse. It fires when preview content or its heading prefix changes, not when the callback identity alone changes. Inline callbacks may safely store the result in parent state. It is a client-side callback; `getHeadings` remains available for standalone and server-side extraction.
+Pass `onHeadings={(headings) => ...}` to receive `{ id, text, depth, line, slug }[]` after the preview commits. This reuses heading metadata from the rendered document and avoids a second Markdown parse. It fires when preview content or its heading prefix changes, not when the callback identity alone changes. Inline callbacks may safely store the result in parent state. It is a client-side callback; `getHeadings` remains available for standalone and server-side extraction.
 
 The workspace uses this callback and hides stale outlines while another document or preview revision is loading.
 

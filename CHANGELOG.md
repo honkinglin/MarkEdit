@@ -2,6 +2,7 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Table of contents: `/toc` inserts a nested list of links to the document's headings, and **Update table of contents** (command menu) rebuilds it after headings change. Headings now also answer to GitHub-style anchors (`#my-heading`, with `-1`, `-2` for repeats) in the preview and in HTML exports, so tables of contents and links copied from GitHub READMEs work. The package's `Heading` gains `slug`.
 - Reorder sections from the outline: drag a heading, press Alt+↑/↓, or use its arrows (shown on touch screens) to move it with everything under it. Screen readers hear the move; focus stays on the section; undo works. The outline and the shared-link view now load when first used, keeping the initial bundle smaller than before.
 - Present as slides (More menu, command menu): the open document full screen, split at `---` lines (or at level 1 and 2 headings), with keyboard, swipe, and full-screen controls, a slide counter, and a progress bar. A Slides template shows the format. Loaded only when used.
 - Find and replace: a redesigned find bar at the top of the editor with a live match count ("2 of 7"), toggles for case, whole word, and regular expressions, and a collapsible replace row (⌘/Ctrl F, ⌥⌘/Ctrl Alt F, or the command menu, which also reaches it on phones). The package's `MarkdownEditorHandle` gains `openFind(replace?)`.

@@ -16,6 +16,15 @@ async function command(page: Page, label: string) {
   await search.press('Enter');
 }
 
+const source = (page: import('@playwright/test').Page) =>
+  page.evaluate(() =>
+    (
+      document.querySelector('.cm-content') as unknown as {
+        cmTile: { view: { state: { doc: { toString(): string } } } };
+      }
+    ).cmTile.view.state.doc.toString(),
+  );
+
 test('the slash menu inserts blocks at the start of a line', async ({ page, isMobile }) => {
   await ready(page);
   await showView(page, 'Edit', isMobile);
@@ -26,8 +35,8 @@ test('the slash menu inserts blocks at the start of a line', async ({ page, isMo
   await input.pressSequentially('/tab');
   const menu = page.getByRole('listbox');
   // Each option shows its Markdown syntax after the name.
-  await expect(menu.getByRole('option')).toHaveText([/^Table/]);
-  await menu.getByRole('option', { name: /^Table/ }).click();
+  await expect(menu.getByRole('option')).toHaveText([/^Table\s*\|/, /^Table of contents/]);
+  await menu.getByRole('option').first().click();
   // The first heading cell is selected, so typing replaces it.
   await input.pressSequentially('Name');
   await showView(page, 'Preview', isMobile);
@@ -39,6 +48,58 @@ test('the slash menu inserts blocks at the start of a line', async ({ page, isMo
   await input.press('ControlOrMeta+End');
   await input.pressSequentially('/b');
   await expect(page.getByRole('listbox')).toHaveCount(0);
+});
+
+test('a table of contents is inserted, followed in the preview, and kept current', async ({
+  page,
+  isMobile,
+}) => {
+  await ready(page);
+  await showView(page, 'Edit', isMobile);
+  await replaceMarkdown(
+    page,
+    'Markdown source',
+    `# Guide\n\n\n\n## Install it\n\n${'text\n\n'.repeat(40)}## Use it\n\n### Tips & tricks\n\nend`,
+  );
+  const input = page.getByRole('textbox', { name: 'Markdown source', exact: true });
+  // Line 3 is empty: put the cursor there and type the command.
+  await input.evaluate((element) => {
+    const view = (element as unknown as { cmTile: { view: import('@codemirror/view').EditorView } })
+      .cmTile.view;
+    view.dispatch({ selection: { anchor: view.state.doc.line(3).from } });
+    view.focus();
+  });
+  await input.pressSequentially('/toc');
+  await page
+    .getByRole('listbox')
+    .getByRole('option', { name: /^Table of contents/ })
+    .click();
+  await expect
+    .poll(() => source(page))
+    .toContain(
+      '- [Install it](#install-it)\n- [Use it](#use-it)\n  - [Tips & tricks](#tips--tricks)',
+    );
+
+  await showView(page, 'Preview', isMobile);
+  const preview = page.locator('.markdown-body');
+  const target = preview.getByRole('heading', { name: 'Tips & tricks' });
+  await preview.getByRole('link', { name: 'Tips & tricks' }).click();
+  await expect(target).toBeInViewport();
+  // Following an in-document link keeps the document's address.
+  expect(page.url()).not.toContain('#tips');
+
+  // Renaming a heading, then updating, rewrites the list in place.
+  await showView(page, 'Edit', isMobile);
+  await input.evaluate((element) => {
+    const view = (element as unknown as { cmTile: { view: import('@codemirror/view').EditorView } })
+      .cmTile.view;
+    const text = view.state.doc.toString();
+    const from = text.indexOf('## Use it');
+    view.dispatch({ changes: { from, to: from + '## Use it'.length, insert: '## Usage' } });
+  });
+  await command(page, 'Update table of contents');
+  await expect.poll(() => source(page)).toContain('- [Usage](#usage)\n  - [Tips & tricks]');
+  await expect(page.getByText('Table of contents updated')).toBeVisible();
 });
 
 test('double-clicking the preview opens that line in the editor', async ({ page, isMobile }) => {
