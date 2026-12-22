@@ -2,6 +2,9 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Large pasted or dropped images (over 1 MB) are resized and compressed before they are stored, with a notice showing the saving. Phone photos over 5 MB, which used to be rejected, now work up to 30 MB. Animated images are left alone, transparency is kept, and Storage and backup has a switch to keep originals. Loaded only when a large image is added.
+- Spell check (More menu, command menu): turns on the browser's own checker in the editor; off by default and remembered.
+- Security: DOMPurify 3.5.2 and Vite 7.3.8, clearing the advisories reported by `npm audit`.
 - Table of contents: `/toc` inserts a nested list of links to the document's headings, and **Update table of contents** (command menu) rebuilds it after headings change. Headings now also answer to GitHub-style anchors (`#my-heading`, with `-1`, `-2` for repeats) in the preview and in HTML exports, so tables of contents and links copied from GitHub READMEs work. The package's `Heading` gains `slug`.
 - Reorder sections from the outline: drag a heading, press Alt+↑/↓, or use its arrows (shown on touch screens) to move it with everything under it. Screen readers hear the move; focus stays on the section; undo works. The outline and the shared-link view now load when first used, keeping the initial bundle smaller than before.
 - Present as slides (More menu, command menu): the open document full screen, split at `---` lines (or at level 1 and 2 headings), with keyboard, swipe, and full-screen controls, a slide counter, and a progress bar. A Slides template shows the format. Loaded only when used.

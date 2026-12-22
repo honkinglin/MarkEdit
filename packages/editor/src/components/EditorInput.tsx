@@ -82,6 +82,7 @@ export function EditorInput({
   ref,
   onScrollLine,
   uploadImage,
+  maxImageBytes,
   toolbar = true,
   extensions: extraExtensions = noExtensions,
   ariaLabel: ariaLabelProp,
@@ -95,6 +96,8 @@ export function EditorInput({
   ref?: Ref<EditorInputHandle>;
   onScrollLine?: (line: number) => void;
   uploadImage?: UploadImage;
+  /** For hosts whose `uploadImage` makes images smaller; 5 MB by default. */
+  maxImageBytes?: number;
   toolbar?: boolean | readonly ToolbarItem[];
   extensions?: Extension[];
   ariaLabel?: string;
@@ -293,7 +296,7 @@ export function EditorInput({
         },
       }),
     ],
-    [disabled, onScrollLine, uploadImage, extraExtensions, ariaLabel, locale],
+    [disabled, onScrollLine, uploadImage, maxImageBytes, extraExtensions, ariaLabel, locale],
   );
 
   async function insertFile(file: File, editor: EditorView, position: number) {
@@ -305,7 +308,7 @@ export function EditorInput({
     uploads.current.add(bookmark);
     setNotice(messages.uploadingImage);
     try {
-      const text = await imageFromFile(file, uploadImage, locale);
+      const text = await imageFromFile(file, uploadImage, locale, maxImageBytes);
       if (!mounted.current || view.current !== editor || locked.current) return;
       editor.dispatch({
         changes: { from: bookmark.position, insert: `\n${text}\n` },

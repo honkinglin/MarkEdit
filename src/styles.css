@@ -2095,6 +2095,22 @@ body.resizing .pane-splitter {
   font-size: 13px;
   line-height: 1.9;
 }
+.storage-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+.storage-option input {
+  margin-top: 3px;
+  accent-color: #527c58;
+}
+.storage-option small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
 .storage-actions {
   display: flex;
   flex-wrap: wrap;

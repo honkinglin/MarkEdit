@@ -161,3 +161,78 @@ test('text settings change the editor font, text size, and line width', async ({
   await expect.poll(size).toBe(before);
   await expect(dialog.getByRole('button', { name: 'Reset to defaults' })).toBeDisabled();
 });
+
+test('spell check can be turned on and is remembered', async ({ page }) => {
+  await ready(page);
+  const input = page.getByRole('textbox', { name: 'Markdown source', exact: true });
+  await expect(input).toHaveAttribute('spellcheck', 'false');
+  await command(page, 'Turn on spell check');
+  await expect(input).toHaveAttribute('spellcheck', 'true');
+  await page.reload();
+  await expect(input).toHaveAttribute('spellcheck', 'true');
+  await command(page, 'Turn off spell check');
+  await expect(input).toHaveAttribute('spellcheck', 'false');
+});
+
+/** Pastes a PNG over 1 MB; more noise makes it larger. With `clear`, a corner is transparent. */
+async function pasteLargeImage(page: Page, { noise = 6, clear = false, over = 1 } = {}) {
+  await page.getByRole('textbox', { name: 'Markdown source', exact: true }).evaluate(
+    async (element, { noise, clear, over }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2400;
+      canvas.height = 1800;
+      const context = canvas.getContext('2d')!;
+      const image = context.createImageData(2400, 1800);
+      for (let index = 0; index < image.data.length; index += 4) {
+        const pixel = index / 4;
+        image.data[index] = pixel % 251;
+        image.data[index + 1] = (pixel >> 8) % 253;
+        image.data[index + 2] = Math.random() * noise;
+        image.data[index + 3] = 255;
+      }
+      context.putImageData(image, 0, 0);
+      if (clear) context.clearRect(0, 0, 300, 300);
+      const blob = await new Promise<Blob>((resolve) =>
+        canvas.toBlob((value) => resolve(value!), 'image/png'),
+      );
+      if (blob.size < over * 1024 * 1024) throw new Error('The test image is too small');
+      const data = new DataTransfer();
+      data.items.add(new File([blob], 'photo.png', { type: 'image/png' }));
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: data });
+      element.dispatchEvent(event);
+    },
+    { noise, clear, over },
+  );
+}
+
+test('large pasted images are shrunk unless turned off', async ({ page, isMobile }) => {
+  await ready(page);
+  const image = page.locator('.markdown-body img');
+  const width = () => image.evaluate((node: HTMLImageElement) => node.naturalWidth);
+
+  await replaceMarkdown(page, 'Markdown source', '# Photo\n\n');
+  // Over the 5 MB limit for stored images, like an unedited phone photo.
+  await pasteLargeImage(page, { noise: 256, over: 5 });
+  await expect(page.getByText(/^Image shrunk from .+ to .+/)).toBeVisible();
+  // Opaque, so it becomes a JPEG; the short side is limited to 1600.
+  await expect.poll(() => source(page)).toMatch(/!\[photo\]\(assets\/[a-f0-9]{16}\.jpg\)/);
+  await showView(page, 'Preview', isMobile);
+  await expect.poll(width).toBe(2133);
+
+  // Transparent images stay PNG.
+  await showView(page, 'Edit', isMobile);
+  await replaceMarkdown(page, 'Markdown source', '# Clear\n\n');
+  await pasteLargeImage(page, { clear: true });
+  await expect.poll(() => source(page)).toMatch(/# Clear[\s\S]*assets\/[a-f0-9]{16}\.png/);
+
+  await command(page, 'Storage and backup');
+  const dialog = page.getByRole('dialog', { name: 'Storage and backup' });
+  await dialog.getByRole('checkbox', { name: /Shrink large images/ }).uncheck();
+  await dialog.getByRole('button', { name: 'Close storage and backup' }).click();
+  await replaceMarkdown(page, 'Markdown source', '# Original\n\n');
+  await pasteLargeImage(page);
+  await expect.poll(() => source(page)).toMatch(/# Original[\s\S]*assets\/[a-f0-9]{16}\.png/);
+  await showView(page, 'Preview', isMobile);
+  await expect.poll(width).toBe(2400);
+});

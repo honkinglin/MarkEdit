@@ -166,6 +166,11 @@ export const en = {
   protectStorage: 'Protect my documents',
   storageDenied:
     'The browser declined. Installing the app or backing up regularly keeps your work safe.',
+  shrinkImages: 'Shrink large images',
+  shrinkImagesHint:
+    'Images over 1 MB are made smaller when you add them. Turn off to keep originals.',
+  imageStillTooLarge: 'This image is still over 5 MB after shrinking it',
+  imageShrunk: (before: string, after: string) => `Image shrunk from ${before} to ${after}`,
   storageUsage: (used: string, quota: string) => `Using ${used} of ${quota} available`,
   storageCounts: (documents: number, images: number) =>
     `${documents} ${documents === 1 ? 'document' : 'documents'} · ${images} ${images === 1 ? 'image' : 'images'}`,
@@ -176,6 +181,9 @@ export const en = {
     'Your documents are stored only in this browser. Download a backup to keep them safe.',
   backupReminderDays: (days: number) =>
     `Your last backup was ${days} days ago, and you have made changes since.`,
+  spellCheck: 'Spell check',
+  enableSpellCheck: 'Turn on spell check',
+  disableSpellCheck: 'Turn off spell check',
   typewriterMode: 'Typewriter scrolling',
   enableTypewriterMode: 'Turn on typewriter scrolling',
   disableTypewriterMode: 'Turn off typewriter scrolling',

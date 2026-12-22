@@ -51,7 +51,7 @@ export const zh = {
   content: '内容',
   invalidCodeLanguage: '代码语言只能包含字母、数字、下划线、+ 和 -',
   supportedImageFormats: '支持的图片格式：PNG、JPEG、GIF 和 WebP',
-  imagesMustBe5MBOrSmaller: '图片不能超过 5 MB',
+  imageTooLarge: (megabytes: number) => `图片不能超过 ${megabytes} MB`,
   diagramsMustNotExceed50000Characters: '图表不能超过 50,000 个字符',
   diagramConfigurationDisabled: '不支持内嵌图表配置，请只使用图表语法。',
   formulasMustNotExceed10000Characters: '公式不能超过 10,000 个字符',

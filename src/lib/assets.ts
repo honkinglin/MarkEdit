@@ -68,6 +68,13 @@ export async function getAsset(path: string): Promise<StoredAsset | undefined> {
   return request((await store('readonly')).get(path));
 }
 
+/** Images larger than this are made smaller when the setting is on. */
+export const LARGE_IMAGE_BYTES = 1024 * 1024;
+/** The most one stored image may take. */
+export const MAX_STORED_IMAGE_BYTES = 5 * 1024 * 1024;
+/** The largest image accepted for shrinking, e.g. an unedited phone photo. */
+export const MAX_SHRINKABLE_BYTES = 30 * 1024 * 1024;
+
 /** Saves an image file and returns its Markdown path. */
 export async function saveImage(file: Blob): Promise<string> {
   const extension = EXTENSIONS[file.type];

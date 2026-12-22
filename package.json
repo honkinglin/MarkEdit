@@ -38,7 +38,7 @@
     "@codemirror/view": "^6.36.0",
     "@uiw/react-codemirror": "^4.23.0",
     "@vercel/analytics": "^2.0.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.2",
     "highlight.js": "^11.12.0",
     "katex": "^0.19.1",
     "lucide-react": "^0.468.0",

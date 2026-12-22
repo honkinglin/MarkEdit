@@ -27,7 +27,7 @@ export const en = {
   content: 'Content',
   invalidCodeLanguage: 'Code languages may only contain letters, numbers, underscores, + and -',
   supportedImageFormats: 'Supported image formats: PNG, JPEG, GIF, and WebP',
-  imagesMustBe5MBOrSmaller: 'Images must be 5 MB or smaller',
+  imageTooLarge: (megabytes: number) => `Images must be ${megabytes} MB or smaller`,
   diagramsMustNotExceed50000Characters: 'Diagrams must not exceed 50,000 characters',
   diagramConfigurationDisabled:
     'Inline diagram configuration is disabled. Use diagram syntax only.',

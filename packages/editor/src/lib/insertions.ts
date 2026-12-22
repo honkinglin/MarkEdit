@@ -51,11 +51,17 @@ export function fencedCode(source: string, language: string, locale: EditorLocal
   return `${fence}${language}\n${source}\n${fence}`;
 }
 export type UploadImage = (file: File) => Promise<string>;
-export async function imageFromFile(file: File, upload: UploadImage, locale: EditorLocale = 'en') {
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export async function imageFromFile(
+  file: File,
+  upload: UploadImage,
+  locale: EditorLocale = 'en',
+  maxBytes = MAX_IMAGE_BYTES,
+) {
   const messages = messagesFor(locale);
   if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type))
     throw new Error(messages.supportedImageFormats);
-  if (file.size > 5 * 1024 * 1024) throw new Error(messages.imagesMustBe5MBOrSmaller);
+  if (file.size > maxBytes) throw new Error(messages.imageTooLarge(maxBytes / 1024 / 1024));
   const label = file.name.replace(/\.[^.]+$/, '');
   return linkMarkdown(label, await upload(file), true, locale, true);
 }

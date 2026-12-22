@@ -292,6 +292,8 @@ function reporter(onCursor: (info: CursorInfo) => void, view: { current: EditorV
 
 export function writingExtensions(options: {
   typewriter: boolean;
+  /** Uses the browser's own spell checker, which CodeMirror turns off by default. */
+  spellcheck?: boolean;
   onCursor: (info: CursorInfo) => void;
   view: { current: EditorView | null };
   /** Documents offered when typing [[; read on demand so the list can change. */
@@ -308,5 +310,6 @@ export function writingExtensions(options: {
     richPaste(),
     reporter(options.onCursor, options.view),
     ...(options.typewriter ? [typewriter] : []),
+    ...(options.spellcheck ? [EditorView.contentAttributes.of({ spellcheck: 'true' })] : []),
   ];
 }

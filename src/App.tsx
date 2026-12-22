@@ -31,6 +31,7 @@ import {
   Plus,
   Printer,
   ScrollText,
+  SpellCheck,
   Share2,
   Sun,
   Trash2,
@@ -91,6 +92,7 @@ import type { CompareAction } from './components/CompareDialog';
 import {
   SNOOZE,
   backupReminder,
+  formatBytes,
   readBackupState,
   requestPersistence,
   writeBackupState,
@@ -99,6 +101,9 @@ import type { BackupState } from './lib/storage';
 import { markdownFilename } from './lib/draft';
 import { exportBackup, parseBackup, parseBackupImages } from './lib/documents';
 import {
+  LARGE_IMAGE_BYTES,
+  MAX_SHRINKABLE_BYTES,
+  MAX_STORED_IMAGE_BYTES,
   assetPaths,
   cleanupUnusedAssets,
   collectAssets,
@@ -118,6 +123,8 @@ function readPreferences(): {
   dark: boolean;
   ratio: number;
   typewriter: boolean;
+  spellcheck: boolean;
+  shrinkImages: boolean;
   text: TextSettings;
 } {
   try {
@@ -125,6 +132,8 @@ function readPreferences(): {
     return {
       dark: value.dark === true,
       typewriter: value.typewriter === true,
+      spellcheck: value.spellcheck === true,
+      shrinkImages: value.shrinkImages !== false,
       text: parseTextSettings(value.text),
       ratio:
         typeof value.ratio === 'number' && Number.isFinite(value.ratio)
@@ -132,7 +141,14 @@ function readPreferences(): {
           : 50,
     };
   } catch {
-    return { dark: false, ratio: 50, typewriter: false, text: parseTextSettings(null) };
+    return {
+      dark: false,
+      ratio: 50,
+      typewriter: false,
+      spellcheck: false,
+      shrinkImages: true,
+      text: parseTextSettings(null),
+    };
   }
 }
 function downloadText(name: string, content: string | Blob, type = 'text/markdown;charset=utf-8') {
@@ -156,6 +172,8 @@ export default function App() {
   const [dark, setDark] = useState(preferences.dark);
   const [ratio, setRatio] = useState(preferences.ratio);
   const [typewriter, setTypewriter] = useState(preferences.typewriter);
+  const [spellcheck, setSpellcheck] = useState(preferences.spellcheck);
+  const [shrinkImages, setShrinkImages] = useState(preferences.shrinkImages);
   const [textSettings, setTextSettings] = useState(preferences.text);
   const [textSettingsOpen, setTextSettingsOpen] = useState(false);
   const textSettingsMounted = useOpened(textSettingsOpen);
@@ -277,11 +295,12 @@ export default function App() {
     () =>
       writingExtensions({
         typewriter,
+        spellcheck,
         onCursor: setCursor,
         view: editorView,
         documents: () => libraryRef.current,
       }),
-    [typewriter],
+    [typewriter, spellcheck],
   );
   // [[Name]] links to other documents become real links in the preview.
   const activeName = active?.name;
@@ -319,6 +338,26 @@ export default function App() {
     committedPreview.current = preview;
   }, [preview]);
   const notify = useCallback((text: string) => setNotice({ text, key: Date.now() }), []);
+  const addImage = useCallback(
+    async (file: File) => {
+      if (!shrinkImages || file.size <= LARGE_IMAGE_BYTES) return saveImage(file);
+      const smaller = await import('./lib/imageShrink').then(
+        ({ shrinkImage }) => shrinkImage(file),
+        () => file,
+      );
+      if (smaller.size > MAX_STORED_IMAGE_BYTES) throw new Error(messages.imageStillTooLarge);
+      const path = await saveImage(smaller);
+      if (smaller !== file)
+        notify(
+          messages.imageShrunk(
+            formatBytes(file.size, language),
+            formatBytes(smaller.size, language),
+          ),
+        );
+      return path;
+    },
+    [shrinkImages, language, notify],
+  );
   // Changes whenever a document is saved, created, trashed, or restored.
   const changeSignal = useMemo(
     () =>
@@ -505,12 +544,12 @@ export default function App() {
     try {
       localStorage.setItem(
         'markedit:preferences',
-        JSON.stringify({ dark, ratio, typewriter, text: textSettings }),
+        JSON.stringify({ dark, ratio, typewriter, spellcheck, shrinkImages, text: textSettings }),
       );
     } catch {
       /* Preferences are optional; document storage has its own error handling. */
     }
-  }, [dark, ratio, typewriter, textSettings]);
+  }, [dark, ratio, typewriter, spellcheck, shrinkImages, textSettings]);
   useEffect(() => applyTextSettings(textSettings), [textSettings]);
   useEffect(() => {
     document.documentElement.lang = language;
@@ -994,6 +1033,10 @@ export default function App() {
       run: () => setTypewriter((value) => !value),
     },
     {
+      label: spellcheck ? messages.disableSpellCheck : messages.enableSpellCheck,
+      run: () => setSpellcheck((value) => !value),
+    },
+    {
       label: messages.setWordGoal,
       run: () => {
         setFocus(false);
@@ -1130,6 +1173,12 @@ export default function App() {
       icon: Keyboard,
       checked: typewriter,
       run: () => setTypewriter((value) => !value),
+    },
+    {
+      label: messages.spellCheck,
+      icon: SpellCheck,
+      checked: spellcheck,
+      run: () => setSpellcheck((value) => !value),
     },
     ...(narrow
       ? []
@@ -1441,7 +1490,8 @@ export default function App() {
                     key={active.id}
                     ref={editor}
                     onScrollLine={editorScroll}
-                    uploadImage={saveImage}
+                    uploadImage={addImage}
+                    maxImageBytes={shrinkImages ? MAX_SHRINKABLE_BYTES : undefined}
                     extensions={editorExtensions}
                     value={active.content}
                     onChange={(content) => workspace.edit({ content })}
@@ -1705,6 +1755,8 @@ export default function App() {
               backupInput.current?.click();
             }}
             onClose={() => setStorageOpen(false)}
+            shrinkImages={shrinkImages}
+            onShrinkImages={setShrinkImages}
             sync={
               sync.state.status === 'unavailable'
                 ? undefined

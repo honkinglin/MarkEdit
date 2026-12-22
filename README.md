@@ -70,6 +70,8 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 - **Paste from anywhere.** Formatted text copied from web pages, Google Docs, Word, or Notion is pasted as Markdown: headings, emphasis, links, lists, tables, and code blocks. ⌘/Ctrl Shift V pastes plain text.
 - **Tables without counting pipes.** In a table, Tab and Shift Tab move between cells and keep the columns aligned (wide CJK characters included); Tab in the last cell adds a row. Enter adds a row below, and Enter on an empty last row leaves the table. The command menu can also format a table and insert or delete rows and columns.
 - **Know where you are.** The status bar counts words (each CJK character counts as one), characters, lines, and reading time, and counts the selection when there is one. Set a per-document word goal from the target icon.
+- **Spell check.** Turn on the browser's own spell checker from the More menu or the command menu; it is off at first and the choice is remembered.
+- **Large images are shrunk.** Pasted or dropped images over 1 MB (photos up to 30 MB) are resized and compressed before they are stored, which keeps backups and sync quick. Animated images are left alone, transparency is kept, and the setting in **Storage and backup** turns this off to keep originals up to 5 MB.
 - **Typewriter scrolling** keeps the line you are writing in the middle of the editor. Turn it on from the More menu or the command menu.
 - **On phones**, the formatting toolbar moves just above the on-screen keyboard while you type.
 

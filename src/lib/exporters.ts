@@ -241,7 +241,7 @@ export async function copyHtml(html: string, text: string) {
   const holder = document.createElement('div');
   holder.contentEditable = 'true';
   holder.style.cssText = 'position:fixed;left:-10000px;top:0';
-  holder.append(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }));
+  holder.append(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }) ?? '');
   document.body.append(holder);
   const selection = window.getSelection();
   const range = document.createRange();

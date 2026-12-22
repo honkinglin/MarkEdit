@@ -104,6 +104,8 @@ export function StorageDialog({
   onBackup,
   onRestore,
   onClose,
+  shrinkImages,
+  onShrinkImages,
   sync,
 }: {
   open: boolean;
@@ -114,6 +116,8 @@ export function StorageDialog({
   onBackup: () => void;
   onRestore: () => void;
   onClose: () => void;
+  shrinkImages: boolean;
+  onShrinkImages: (value: boolean) => void;
   /** Absent when this build has no Dropbox app key. */
   sync?: SyncControls;
 }) {
@@ -210,6 +214,18 @@ export function StorageDialog({
             : messages.neverBackedUp}
         </li>
       </ul>
+
+      <label className="storage-option">
+        <input
+          type="checkbox"
+          checked={shrinkImages}
+          onChange={(event) => onShrinkImages(event.target.checked)}
+        />
+        <span>
+          {messages.shrinkImages}
+          <small>{messages.shrinkImagesHint}</small>
+        </span>
+      </label>
 
       <div className="storage-actions">
         <button className="text-button" disabled={busy} onClick={onRestore}>
