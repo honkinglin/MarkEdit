@@ -105,3 +105,36 @@ it('updates only the edited part of a long document, and shifts the lines below 
     await act(async () => root.unmount());
   }
 });
+
+it('renumbers footnotes in every part of a long document', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const body = Array.from(
+    { length: 20 },
+    (_, index) =>
+      `## Part ${index}\n\nText[^n${index}] ${'words '.repeat(80)}\n\n[^n${index}]: Note ${index}\n\n`,
+  ).join('');
+  const links = () =>
+    [...host.querySelectorAll('[data-footnote-ref]')].map((link) => [
+      link.textContent,
+      host.querySelector(`[id="${link.getAttribute('href')!.slice(1)}"] p`)?.firstChild
+        ?.textContent,
+    ]);
+  try {
+    await act(async () => root.render(<MarkdownPreview value={body} />));
+    expect(links()).toHaveLength(20);
+    expect(links()[19]).toEqual(['20', 'Note 19 ']);
+    await act(async () =>
+      root.render(<MarkdownPreview value={`First[^new]\n\n[^new]: New\n\n${body}`} />),
+    );
+    expect(links()[0]).toEqual(['1', 'New ']);
+    expect(links()[20]).toEqual(['21', 'Note 19 ']);
+    // The note's line in the source follows the two parts above it.
+    expect(
+      host.querySelector('.footnotes li:nth-child(2) p')?.getAttribute('data-source-line'),
+    ).toBe('9');
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

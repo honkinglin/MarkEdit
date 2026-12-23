@@ -172,6 +172,18 @@ export async function syncOnce(
     report.uploaded += 1;
     return client.upload(path, encoder.encode(content), mode);
   };
+  /** Adds the other version of a document that keeps its own text, and reports the pair. */
+  const keepBoth = (doc: SyncDocument, file: RemoteFile, theirs: string) => {
+    changes.push({
+      kind: 'create',
+      name: file.name,
+      content: theirs,
+      sync: link(file, theirs),
+      folder: folderOfPath(file.path),
+    });
+    report.conflicts.push(doc.name);
+    report.conflictPairs.push({ id: doc.id, fileId: file.id });
+  };
 
   for (const doc of docs) {
     if (!doc.sync) continue;
@@ -242,9 +254,13 @@ export async function syncOnce(
 
     if (!remoteChanged) {
       let current = remote;
+      let latest: RemoteFile | undefined;
       if (localRenamed) current = await client.move(remote.id, pathFor(doc));
       if (localChanged)
         current = await upload(current.path, doc.content, { kind: 'update', rev: current.rev });
+      // Another device saved after the files were listed, so Dropbox kept ours as a separate copy.
+      if (current.id !== remote.id)
+        latest = (await client.listFiles()).find((file) => file.id === remote.id);
       changes.push({
         kind: 'link',
         id: doc.id,
@@ -252,6 +268,7 @@ export async function syncOnce(
         sync: link(current, doc.content),
         name: nameFor(doc.name, current.name),
       });
+      if (latest) keepBoth(doc, latest, await download(latest));
       continue;
     }
 
@@ -277,15 +294,7 @@ export async function syncOnce(
       sync: link(mine, doc.content),
       name: nameFor(doc.name, mine.name),
     });
-    changes.push({
-      kind: 'create',
-      name: remote.name,
-      content: theirs,
-      sync: link(remote, theirs),
-      folder: folderOfPath(remote.path),
-    });
-    report.conflicts.push(doc.name);
-    report.conflictPairs.push({ id: doc.id, fileId: remote.id });
+    keepBoth(doc, remote, theirs);
   }
 
   // Documents that were never synced.

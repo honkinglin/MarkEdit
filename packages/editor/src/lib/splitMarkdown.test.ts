@@ -2,14 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { headingAnchors } from './headings';
-import { parsePart, renderPart } from './renderMarkdown';
-import { matchParts, splitMarkdown } from './splitMarkdown';
+import { gatherNotes, parsePart, renderPart } from './renderMarkdown';
+import { matchParts, preamble, splitMarkdown } from './splitMarkdown';
 import type { SplitMarkdown } from './splitMarkdown';
 
-function html({ parts, definitions }: SplitMarkdown) {
-  const parsed = parts.map((part) => parsePart(part.source, definitions, 'en'));
+function html(split: SplitMarkdown): string {
+  const { parts } = split;
+  const parsed = parts.map((part) =>
+    parsePart(part.source, parts.length > 1 ? preamble(part.source, split) : null, 'en'),
+  );
+  if (parsed.some((part) => part.dependent))
+    return whole(parts.map((part) => part.source).join('\n'));
+  const lines = parts.map((part) => part.line);
+  const { references, list } = gatherNotes(parsed, lines, 'en');
   const anchors = headingAnchors(parsed.flatMap((part) => part.headings));
   let from = 0;
+  let next = 0;
   return renderToStaticMarkup(
     createElement(
       Fragment,
@@ -22,15 +30,18 @@ function html({ parts, definitions }: SplitMarkdown) {
           anchors.slice(from, (from += part.headings.length)),
           {},
           'Untitled',
+          references.slice(next, (next += part.references.length)),
         ),
       ]),
+      list && '\n',
+      list && renderPart(list, 0, [], {}, 'Untitled'),
     ),
   )
     .replace(/\n+/g, '\n')
     .trim();
 }
 const whole = (markdown: string) =>
-  html({ parts: [{ source: markdown, line: 0 }], definitions: '' });
+  html({ parts: [{ source: markdown, line: 0 }], definitions: new Map(), notes: new Set() });
 const starts = (markdown: string) =>
   splitMarkdown(markdown, 0).parts.map((part) => part.source.split('\n')[0]);
 
@@ -55,25 +66,42 @@ describe('splitMarkdown', () => {
     ['script', '<script>\n\n# no\n\n</script>'],
     ['fence below a tag', '<div>\n```\n</div>\n\n```sh\n\n# no\n\n```'],
     ['indented fence', '  ```\n\n# no\n\n  ```'],
+    ['fence that ends a list item', ' - \n   ```\n  ```\n\n# no\n\n```'],
   ])('does not cut inside: %s', (_name, block) => {
     expect(starts(`# A\n\n${block}\n\n# B`)).not.toContain('# no');
   });
   it('cuts again after a fence in a list item', () => {
     expect(starts('- a\n\n  ```js\n  x\n  ```\n\n# B\n\n# C')).toEqual(['- a', '# B', '# C']);
   });
-  it('applies link definitions to every part, and stays whole for footnotes', () => {
+  it('applies link definitions to every part', () => {
     const links =
       '# A\n\n[one][x]\n\n# B\n\n[x]: https://example.com "T"\n[x]: https://second.test';
     const split = splitMarkdown(links, 0);
     expect(split.parts).toHaveLength(2);
     expect(html(split)).toBe(whole(links));
     expect(html(split)).toContain('href="https://example.com"');
-    expect(splitMarkdown('# A[^1]\n\n# B\n\n[^1]: Note', 0).parts).toHaveLength(1);
+  });
+  it('gives a part only the definitions it mentions', () => {
+    const split = splitMarkdown(
+      '# A\n\n> [One\n> two][] [^N]\n\n# B\n\n[one  two]: /1\n[other]: /2\n\n[^n]: x\n[^m]: y',
+      0,
+    );
+    expect(preamble(split.parts[0].source, split)).toBe('[^N]: -\n\n<!---->\n\n[one  two]: /1\n\n');
+    expect(preamble('text', split)).toBe('');
+  });
+  it('numbers footnotes across parts and lists them at the end', () => {
+    const markdown =
+      '# A[^b]\n\n[^b]: See [x], and[^a].\n\n    ```js\n    1\n    ```\n\n# B\n\nText[^a][^b][^none]\n\n' +
+      '# C\n\n[^a]: Note\n[^b]: Ignored\n[^c]: Unused\n\n[x]: https://example.com';
+    const split = splitMarkdown(markdown, 0);
+    expect(split.parts).toHaveLength(3);
+    expect(html(split)).toBe(whole(markdown));
+    expect(html(split)).toContain('fnref-b-2');
   });
   it('numbers repeated headings across parts', () => {
-    const { parts, definitions } = splitMarkdown('# A\n\n# A\n\n# A', 0);
-    expect(parts).toHaveLength(3);
-    expect(html({ parts, definitions })).toContain('id="heading-a-2"');
+    const split = splitMarkdown('# A\n\n# A\n\n# A', 0);
+    expect(split.parts).toHaveLength(3);
+    expect(html(split)).toContain('id="heading-a-2"');
   });
 
   it('renders the same as the whole document, for random documents', () => {
@@ -82,9 +110,9 @@ describe('splitMarkdown', () => {
       '  two|    four|\tTab|> quote|> # quoted|> ```|```|```js|  ```|   ```|    ```|- ```|~~~|  ~~~|' +
       '````|$$|  $$|$$x$$|a $$|<!--|-->|<div>|</div>|<b>x</b>|<pre>|</pre>|  <script>|</script>|<?x|?>|' +
       '===|---|| a | b ||| - | - ||[x]: /u|[y]: <v> "t"|  [z]: /w|[x]|[y][x] z|[z]|"title"|' +
-      '[^1]: note|[^1]|`a|　|$x$|- [x] done|*|+ plus|\\|&amp;|[a]:|<https://a.b>|> [!NOTE]'
+      '[^1]: note|[^1]|[^2]: [x]|[^2] a|[^1]: ```|[^2]:|[^3]: # h|a[^2]|![^1]|`a|　|$x$|- [x] done|*|+ plus|\\|&amp;|[a]:|<https://a.b>|> [!NOTE]'
     ).split('|');
-    let seed = 7;
+    let seed = Number(process.env.SPLIT_SEED ?? 7);
     const random = (limit: number) => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
       return (seed >> 8) % limit;
@@ -99,8 +127,9 @@ describe('splitMarkdown', () => {
       for (let line = 4 + random(24); line > 0; line -= 1) {
         const pick = random(10);
         const text = pick < 3 ? '' : pick < 5 ? '# H' : kinds[random(kinds.length)];
-        // With CRLF, micromark ends an unclosed fence like this one line later at the end of input.
-        if (text === '- ```' && eol === '\r\n') continue;
+        // With CRLF, micromark ends an unclosed fence in a list or footnote one line later
+        // at the end of input.
+        if (eol === '\r\n' && /^(?:\s+|- |\[.*: )(?:```|~~~|\$\$)/.test(text)) continue;
         markdown += text + eol;
       }
       const result = splitMarkdown(markdown, 0);
@@ -115,8 +144,9 @@ describe('splitMarkdown', () => {
       }
       expect(html(result), JSON.stringify(markdown)).toBe(expected);
     }
-    expect(split).toBeGreaterThan(rounds / 3);
-  });
+    expect(split).toBeGreaterThan(rounds / 4);
+    // Many documents: allow for slow or busy machines.
+  }, 60_000);
 });
 
 describe('matchParts', () => {

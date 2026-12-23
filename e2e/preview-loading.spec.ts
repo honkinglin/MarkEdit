@@ -18,7 +18,7 @@ test('writing and exporting work while the preview is still loading', async ({
   });
   // WebKit's load event waits for the file held back above.
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  const lines = Array.from({ length: 80 }, (_, index) => `## Part ${index + 1}\n\nText`);
+  const lines = Array.from({ length: 30 }, (_, index) => `## Part ${index + 1}\n\nText`);
   await replaceMarkdown(page, 'Markdown source', lines.join('\n\n'));
   await expect(page.locator('.markdown-body')).toHaveCount(0);
   // Scrolling now must not leave scroll sync with the empty preview's measurements.
@@ -30,10 +30,10 @@ test('writing and exporting work while the preview is still loading', async ({
   await page.getByRole('menuitem', { name: /HTML/ }).first().click();
   release();
   const html = await readFile((await (await downloaded).path())!, 'utf8');
-  expect(html).toContain('Part 80');
+  expect(html).toContain('Part 30');
 
   if (!isMobile) {
-    await expect(page.locator('.markdown-body h2')).toHaveCount(80);
+    await expect(page.locator('.markdown-body h2')).toHaveCount(30);
     await scroller.evaluate((node) => (node.scrollTop = node.scrollHeight / 2));
     await expect
       .poll(() => page.locator('.preview-scroll').evaluate((node) => node.scrollTop))

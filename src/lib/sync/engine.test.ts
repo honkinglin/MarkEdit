@@ -218,9 +218,13 @@ describe('syncOnce', () => {
       dropbox.put('/Plan.md', 'phone');
       return list();
     };
-    await laptop.sync();
+    // Reported in the same pass, with both versions here to compare.
+    const report = await laptop.sync();
+    expect(report.conflicts).toEqual(['Plan.md']);
+    const theirs = laptop.docs.find((entry) => entry.content === 'phone');
+    expect(report.conflictPairs).toEqual([{ id: doc.id, fileId: theirs?.sync?.fileId }]);
     laptop.list = list;
-    await laptop.sync();
+    expect(await laptop.sync()).toMatchObject({ uploaded: 0, downloaded: 0, conflicts: [] });
     expect(laptop.docs.map((entry) => entry.content).sort()).toEqual(['laptop', 'phone']);
     expect(dropbox.paths()).toHaveLength(2);
   });

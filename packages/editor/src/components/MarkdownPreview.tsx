@@ -7,9 +7,9 @@ import type { EditorLocale } from '../i18n';
 import type { Components } from 'react-markdown';
 import { headingAnchors } from '../lib/headings';
 import type { HeadingAnchor } from '../lib/headings';
-import { parsePart, renderPart } from '../lib/renderMarkdown';
+import { gatherNotes, parsePart, renderPart } from '../lib/renderMarkdown';
 import type { ParsedPart } from '../lib/renderMarkdown';
-import { matchParts, splitMarkdown } from '../lib/splitMarkdown';
+import { matchParts, preamble, splitMarkdown } from '../lib/splitMarkdown';
 import { splitFrontMatter } from '../lib/frontMatter';
 import { CodeBlock } from './preview/CodeBlock';
 import { MathFormula } from './preview/MathFormula';
@@ -46,7 +46,11 @@ interface PartProps {
   anchors: readonly HeadingAnchor[];
   components: Components;
   untitled: string;
+  /** The numbered links of this part's footnote references. */
+  references: readonly Element[];
 }
+
+const none: never[] = [];
 
 function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): Components {
   const messages = messagesFor(locale);
@@ -146,10 +150,27 @@ function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): C
     },
   };
 }
+function sameReference(before: Element, after: Element) {
+  const [was, is] = [before.children[0], after.children[0]];
+  return (
+    before.properties.id === after.properties.id &&
+    was.type === 'text' &&
+    is.type === 'text' &&
+    was.value === is.value
+  );
+}
+
 /** One part of the document. Skipped entirely unless its own text, lines, or anchors change. */
 const Part = memo(
-  function Part({ parsed, line, anchors, components, untitled }: PartProps): ReactElement {
-    return renderPart(parsed, line, anchors, components, untitled);
+  function Part({
+    parsed,
+    line,
+    anchors,
+    components,
+    untitled,
+    references,
+  }: PartProps): ReactElement {
+    return renderPart(parsed, line, anchors, components, untitled, references);
   },
   (before, after) =>
     before.parsed === after.parsed &&
@@ -158,7 +179,8 @@ const Part = memo(
     before.untitled === after.untitled &&
     before.anchors.every(
       ({ id, slug }, index) => id === after.anchors[index].id && slug === after.anchors[index].slug,
-    ),
+    ) &&
+    before.references.every((link, index) => sameReference(link, after.references[index])),
 );
 
 export const MarkdownPreview = memo(function MarkdownPreview({
@@ -178,19 +200,45 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   const prefix = headingPrefix ?? `markedit-${id}-`;
   const components = useMemo(() => previewComponents(locale, resolveImage), [locale, resolveImage]);
   const { frontMatter, body } = useMemo(() => splitFrontMatter(value), [value]);
-  const { parts, definitions } = useMemo(() => splitMarkdown(body), [body]);
+  const split = useMemo(() => splitMarkdown(body), [body]);
   // Parsed parts by source. A long render that is interrupted finds its work here.
-  const cache = useRef({ scope: '', parsed: new Map<string, ParsedPart>() });
-  const scope = `${locale}\n${definitions}`;
-  const parsed = useMemo(() => {
-    if (cache.current.scope !== scope) cache.current = { scope, parsed: new Map() };
+  const cache = useRef({ locale, parsed: new Map<string, ParsedPart>() });
+  const { parts, parsed } = useMemo(() => {
+    if (cache.current.locale !== locale) cache.current = { locale, parsed: new Map() };
     const known = cache.current.parsed;
-    return parts.map(({ source }) => {
-      let part = known.get(source);
-      if (!part) known.set(source, (part = parsePart(source, definitions, locale)));
+    const single = split.parts.length === 1;
+    const used = new Set<string>();
+    const parsed = split.parts.map(({ source }) => {
+      const before = single ? null : preamble(source, split);
+      const key = `${before ?? 'whole'}\0${source}`;
+      used.add(key);
+      let part = known.get(key);
+      if (!part) known.set(key, (part = parsePart(source, before, locale)));
       return part;
     });
-  }, [parts, definitions, locale, scope]);
+    // Forget old parts now and then; an interrupted render keeps its work until then.
+    if (known.size > (single ? 2 : 2 * used.size + 50))
+      for (const key of known.keys()) if (!used.has(key)) known.delete(key);
+    if (!parsed.some((part) => part.dependent)) return { parts: split.parts, parsed };
+    return {
+      parts: [{ source: body, line: 0 }],
+      parsed: [parsePart(body, null, locale)],
+    };
+  }, [split, body, locale]);
+  const notes = useMemo(() => {
+    const { references, list } = gatherNotes(
+      parsed,
+      parts.map((part) => part.line),
+      locale,
+    );
+    let from = 0;
+    return {
+      list,
+      references: parsed.map((part) =>
+        references.slice(from, (from += part.referenceElements.length)),
+      ),
+    };
+  }, [parsed, parts, locale]);
   const anchors = useMemo(() => {
     const all = headingAnchors(
       parsed.flatMap((part) => part.headings),
@@ -204,12 +252,6 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   const keys = useMemo(() => matchParts(shown.current, sources), [sources]);
   useEffect(() => {
     shown.current = { sources, keys };
-    // Keep only what is on screen.
-    const known = cache.current.parsed;
-    if (known.size > sources.length) {
-      const current = new Set(sources);
-      for (const source of known.keys()) if (!current.has(source)) known.delete(source);
-    }
   }, [sources, keys]);
   useEffect(() => {
     if (!onHeadings || !article.current) {
@@ -258,9 +300,23 @@ export const MarkdownPreview = memo(function MarkdownPreview({
               anchors={anchors[index]}
               components={components}
               untitled={messages.untitled}
+              references={notes.references[index]}
             />
           </Fragment>
         ))}
+        {notes.list && (
+          <>
+            {'\n'}
+            <Part
+              parsed={notes.list}
+              line={0}
+              anchors={none}
+              components={components}
+              untitled={messages.untitled}
+              references={none}
+            />
+          </>
+        )}
       </article>
     </div>
   );
