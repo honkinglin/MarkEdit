@@ -5,7 +5,6 @@ import remarkParse from 'remark-parse';
 import { remarkGfmParse, remarkMathParse } from './parsePlugins';
 import { visit } from 'unist-util-visit';
 import { toString } from 'mdast-util-to-string';
-import type { Root } from 'mdast';
 
 export interface Heading {
   id: string;
@@ -24,14 +23,18 @@ export function githubSlug(text: string) {
     .replace(/ /g, '-');
 }
 
-const parser = unified().use(remarkParse).use(remarkGfmParse).use(remarkMathParse);
-export function annotateHeadings(tree: Root, prefix = '', locale: EditorLocale = 'en'): Heading[] {
-  const messages = messagesFor(locale);
-  const headings: Heading[] = [];
+export interface HeadingAnchor {
+  id: string;
+  slug: string;
+}
+
+/** Unique anchors for a document's headings, given their texts in order. */
+export function headingAnchors(texts: readonly string[], prefix = ''): HeadingAnchor[] {
   const used = new Set<string>();
+  // Where to continue numbering, so many equal headings stay cheap.
+  const suffixes = new Map<string, number>();
   const slugs = new Map<string, number>();
-  visit(tree, 'heading', (node) => {
-    const text = toString(node);
+  return texts.map((text) => {
     const base =
       prefix +
       'heading-' +
@@ -41,8 +44,9 @@ export function annotateHeadings(tree: Root, prefix = '', locale: EditorLocale =
         .replace(/[^\p{L}\p{N}\s_-]/gu, '')
         .replace(/\s+/g, '-') || 'section');
     let id = base;
-    let suffix = 1;
+    let suffix = suffixes.get(base) ?? 1;
     while (used.has(id)) id = `${base}-${suffix++}`;
+    suffixes.set(base, suffix);
     used.add(id);
     const plain = githubSlug(text);
     let slug = plain;
@@ -53,30 +57,26 @@ export function annotateHeadings(tree: Root, prefix = '', locale: EditorLocale =
       slug = `${plain}-${count}`;
     }
     slugs.set(slug, 0);
-    node.data = {
-      ...node.data,
-      hProperties: {
-        ...node.data?.hProperties,
-        id,
-        'data-heading-text': text || messages.untitled,
-        'data-slug': slug,
-      },
-    };
-    headings.push({
-      id,
-      text: text || messages.untitled,
-      depth: node.depth,
-      line: node.position?.start.line ?? 1,
-      slug,
-    });
+    return { id, slug };
   });
-  return headings;
 }
-export function getHeadings(value: string, prefix = '', locale: EditorLocale = 'en') {
-  return annotateHeadings(parser.parse(value), prefix, locale);
-}
-export function remarkHeadings(options?: { prefix?: string; locale?: EditorLocale }) {
-  return (tree: Root) => {
-    annotateHeadings(tree, options?.prefix, options?.locale);
-  };
+
+const parser = unified().use(remarkParse).use(remarkGfmParse).use(remarkMathParse);
+export function getHeadings(value: string, prefix = '', locale: EditorLocale = 'en'): Heading[] {
+  const messages = messagesFor(locale);
+  const found: Omit<Heading, keyof HeadingAnchor>[] = [];
+  visit(parser.parse(value), 'heading', (node) => {
+    found.push({ text: toString(node), depth: node.depth, line: node.position?.start.line ?? 1 });
+  });
+  const anchors = headingAnchors(
+    found.map((heading) => heading.text),
+    prefix,
+  );
+  return found.map(({ text, depth, line }, index) => ({
+    id: anchors[index].id,
+    text: text || messages.untitled,
+    depth,
+    line,
+    slug: anchors[index].slug,
+  }));
 }

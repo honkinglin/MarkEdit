@@ -2,6 +2,8 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Long documents: the preview is parsed and rendered in parts, so an edit only processes the part it touches. In a 1 MB document, the pauses of about a second after typing are now about 50 ms, and opening it takes about 1 s instead of 3 s (measured in Chromium on a laptop). Documents with footnotes, or link definitions inside lists and quotes, are still processed as a whole. Applies to the package's `MarkdownPreview` too.
+- Fixed: dropping an outline section could do nothing when the page was busy.
 - Markdown rendering is now a separate file, requested as soon as the app starts, so the editor no longer waits for it (initial JavaScript about 319 KB → 271 KB gzip). If it cannot load, the editor keeps working and the preview offers a retry; exports wait for it. Visit counting also loads after the app.
 - `[[Name]]` links to documents that do not exist yet show with a dashed underline in the preview; clicking one creates the document, in the same folder, ready to write. Links in math, front matter, `[[1]](url)` citations, and `![[embeds]]` are left as written.
 - HTML, PDF, and rich-text exports keep the text of links between documents instead of links that only work inside the app.

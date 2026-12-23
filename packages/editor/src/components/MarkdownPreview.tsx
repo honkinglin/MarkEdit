@@ -1,12 +1,15 @@
 import { messagesFor } from '../i18n';
-import { memo, useEffect, useId, useMemo, useRef } from 'react';
+import { Fragment, memo, useEffect, useId, useMemo, useRef } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
+import type { Element } from 'hast';
 import type { MarkdownPreviewProps } from '../types';
 import type { EditorLocale } from '../i18n';
-import { remarkHeadings } from '../lib/headings';
-import type { PluggableList } from 'unified';
-import Markdown from 'react-markdown';
 import type { Components } from 'react-markdown';
-import { previewPlugins, remarkAlerts } from '../lib/markdown';
+import { headingAnchors } from '../lib/headings';
+import type { HeadingAnchor } from '../lib/headings';
+import { parsePart, renderPart } from '../lib/renderMarkdown';
+import type { ParsedPart } from '../lib/renderMarkdown';
+import { matchParts, splitMarkdown } from '../lib/splitMarkdown';
 import { splitFrontMatter } from '../lib/frontMatter';
 import { CodeBlock } from './preview/CodeBlock';
 import { MathFormula } from './preview/MathFormula';
@@ -31,6 +34,18 @@ function scrollWithin(target: HTMLElement) {
     top: box.scrollTop + offset - box.clientHeight / 3,
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
   });
+}
+
+interface SourceLines {
+  'data-source-line'?: number;
+  'data-source-end'?: number;
+}
+interface PartProps {
+  parsed: ParsedPart;
+  line: number;
+  anchors: readonly HeadingAnchor[];
+  components: Components;
+  untitled: string;
 }
 
 function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): Components {
@@ -77,7 +92,13 @@ function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): C
         />
       );
     },
-    pre({ node, children, ...props }) {
+    pre({
+      node,
+      children,
+      'data-source-line': line,
+      'data-source-end': end,
+      ...props
+    }: ComponentProps<'pre'> & SourceLines & { node?: Element }) {
       const code = node?.children.find(
         (child) => child.type === 'element' && child.tagName === 'code',
       );
@@ -92,11 +113,7 @@ function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): C
       ).replace('language-', '');
       const messages = messagesFor(locale);
       return (
-        <div
-          data-source-line={node?.position?.start.line}
-          data-source-end={node?.position?.end.line}
-          className="preview-code-region"
-        >
+        <div data-source-line={line} data-source-end={end} className="preview-code-region">
           {language === 'mermaid' ? (
             <MermaidBlock source={source} locale={locale} />
           ) : language === 'flow' || language === 'seq' ? (
@@ -129,6 +146,21 @@ function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): C
     },
   };
 }
+/** One part of the document. Skipped entirely unless its own text, lines, or anchors change. */
+const Part = memo(
+  function Part({ parsed, line, anchors, components, untitled }: PartProps): ReactElement {
+    return renderPart(parsed, line, anchors, components, untitled);
+  },
+  (before, after) =>
+    before.parsed === after.parsed &&
+    before.line === after.line &&
+    before.components === after.components &&
+    before.untitled === after.untitled &&
+    before.anchors.every(
+      ({ id, slug }, index) => id === after.anchors[index].id && slug === after.anchors[index].slug,
+    ),
+);
+
 export const MarkdownPreview = memo(function MarkdownPreview({
   value,
   locale = 'en',
@@ -144,26 +176,41 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   const reported = useRef<{ value: string; prefix: string } | null>(null);
   const id = useId();
   const prefix = headingPrefix ?? `markedit-${id}-`;
-  const plugins = useMemo<PluggableList>(
-    () =>
-      previewPlugins.map((plugin) =>
-        plugin === remarkHeadings
-          ? [remarkHeadings, { prefix, locale }]
-          : plugin === remarkAlerts
-            ? [remarkAlerts, { locale }]
-            : plugin,
-      ),
-    [prefix, locale],
-  );
   const components = useMemo(() => previewComponents(locale, resolveImage), [locale, resolveImage]);
   const { frontMatter, body } = useMemo(() => splitFrontMatter(value), [value]);
-  const rehypeOptions = useMemo(
-    () => ({
-      footnoteLabel: messages.footnotes,
-      footnoteBackLabel: (index: number) => messages.backToReference(index + 1),
-    }),
-    [messages],
-  );
+  const { parts, definitions } = useMemo(() => splitMarkdown(body), [body]);
+  // Parsed parts by source. A long render that is interrupted finds its work here.
+  const cache = useRef({ scope: '', parsed: new Map<string, ParsedPart>() });
+  const scope = `${locale}\n${definitions}`;
+  const parsed = useMemo(() => {
+    if (cache.current.scope !== scope) cache.current = { scope, parsed: new Map() };
+    const known = cache.current.parsed;
+    return parts.map(({ source }) => {
+      let part = known.get(source);
+      if (!part) known.set(source, (part = parsePart(source, definitions, locale)));
+      return part;
+    });
+  }, [parts, definitions, locale, scope]);
+  const anchors = useMemo(() => {
+    const all = headingAnchors(
+      parsed.flatMap((part) => part.headings),
+      prefix,
+    );
+    let from = 0;
+    return parsed.map((part) => all.slice(from, (from += part.headings.length)));
+  }, [parsed, prefix]);
+  const shown = useRef<{ sources: string[]; keys: number[] }>({ sources: [], keys: [] });
+  const sources = useMemo(() => parts.map((part) => part.source), [parts]);
+  const keys = useMemo(() => matchParts(shown.current, sources), [sources]);
+  useEffect(() => {
+    shown.current = { sources, keys };
+    // Keep only what is on screen.
+    const known = cache.current.parsed;
+    if (known.size > sources.length) {
+      const current = new Set(sources);
+      for (const source of known.keys()) if (!current.has(source)) known.delete(source);
+    }
+  }, [sources, keys]);
   useEffect(() => {
     if (!onHeadings || !article.current) {
       reported.current = null;
@@ -202,14 +249,18 @@ export const MarkdownPreview = memo(function MarkdownPreview({
             )}
           </dl>
         )}
-        <Markdown
-          remarkPlugins={plugins}
-          remarkRehypeOptions={rehypeOptions}
-          components={components}
-          skipHtml
-        >
-          {body}
-        </Markdown>
+        {parts.map(({ line }, index) => (
+          <Fragment key={keys[index]}>
+            {index > 0 && '\n'}
+            <Part
+              parsed={parsed[index]}
+              line={line}
+              anchors={anchors[index]}
+              components={components}
+              untitled={messages.untitled}
+            />
+          </Fragment>
+        ))}
       </article>
     </div>
   );

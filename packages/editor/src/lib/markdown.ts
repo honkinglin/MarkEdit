@@ -1,10 +1,8 @@
 import type { Root } from 'mdast';
 import { visit } from 'unist-util-visit';
-import { remarkGfmParse, remarkMathParse } from './parsePlugins';
 import { messagesFor } from '../i18n';
 import type { EditorLocale } from '../i18n';
 import type { Blockquote, Paragraph } from 'mdast';
-import { remarkHeadings } from './headings';
 
 export function remarkSourceMap() {
   return (tree: Root) => {
@@ -79,11 +77,3 @@ export function remarkAlerts(options: { locale?: EditorLocale } = {}) {
     });
   };
 }
-
-export const previewPlugins = [
-  remarkGfmParse,
-  remarkMathParse,
-  remarkAlerts,
-  remarkHeadings,
-  remarkSourceMap,
-];

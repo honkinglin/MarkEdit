@@ -59,3 +59,49 @@ it('does not loop when an inline heading callback updates parent state', async (
     await act(async () => root.unmount());
   }
 });
+
+it('updates only the edited part of a long document, and shifts the lines below it', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const receive = vi.fn();
+  const section = (index: number) =>
+    `## Part ${index}\n\n${'Some words. '.repeat(40)}\n\n- one\n- two\n\n`;
+  const sections = Array.from({ length: 30 }, (_, index) => section(index));
+  const show = async (value: string) => {
+    await act(async () =>
+      root.render(<MarkdownPreview value={value} headingPrefix="" onHeadings={receive} />),
+    );
+    expect(receive).toHaveBeenLastCalledWith(getHeadings(value));
+  };
+  try {
+    await show(sections.join(''));
+    const before = [...host.querySelectorAll('h2')];
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => changes.push(...records));
+    observer.observe(host, { attributes: true, childList: true, subtree: true });
+
+    sections[3] = sections[3].replace('- one', '- first');
+    await show(sections.join(''));
+    observer.takeRecords().forEach((record) => changes.push(record));
+    expect(host.querySelectorAll('li')[6].textContent).toBe('first');
+    expect(changes).toHaveLength(0);
+
+    // A new section keeps the elements around it, with their new lines.
+    sections.splice(4, 0, '## Added\n\nText\n\n');
+    await show(sections.join(''));
+    const after = [...host.querySelectorAll('h2')];
+    expect(after[4].textContent).toBe('Added');
+    const kept = after.filter((_, index) => index !== 4);
+    expect(kept).toHaveLength(before.length);
+    expect(kept.every((node, index) => node === before[index])).toBe(true);
+
+    // A repeated heading renumbers the later one.
+    sections.unshift('## Part 5\n\n');
+    await show(sections.join(''));
+    expect(host.querySelectorAll('[id="heading-part-5-1"]')).toHaveLength(1);
+    observer.disconnect();
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
