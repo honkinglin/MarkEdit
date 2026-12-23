@@ -2,6 +2,9 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- `[[Name]]` links to documents that do not exist yet show with a dashed underline in the preview; clicking one creates the document, in the same folder, ready to write. Links in math, front matter, `[[1]](url)` citations, and `![[embeds]]` are left as written.
+- HTML, PDF, and rich-text exports keep the text of links between documents instead of links that only work inside the app.
+- Sharing the site's address shows a preview card with an image in chat apps and social networks.
 - Large pasted or dropped images (over 1 MB) are resized and compressed before they are stored, with a notice showing the saving. Phone photos over 5 MB, which used to be rejected, now work up to 30 MB. Animated images are left alone, transparency is kept, and Storage and backup has a switch to keep originals. Loaded only when a large image is added.
 - Spell check (More menu, command menu): turns on the browser's own checker in the editor; off by default and remembered.
 - Security: DOMPurify 3.5.2 and Vite 7.3.8, clearing the advisories reported by `npm audit`.
@@ -24,6 +27,7 @@
 - Compare versions: Version history compares any version with the current text (line diff with context), and each change can be taken back on its own. A document's ⋯ menu compares it with the open document.
 - Sync conflicts show a banner that opens the two versions side by side; keep parts of either, then move the extra copy to the trash.
 - Sync code loads only once Dropbox is connected (about 3 KB less in the initial bundle).
+- Fixed: storing a finished Dropbox sync briefly disabled the editor and the title, which could drop letters typed at that moment (in Firefox, everything until the editor was clicked again). Both now stay usable during sync.
 - Typing while a sync pass, document switch, or other library action is running is no longer lost: it is applied once the action finishes (or saved to the document it was meant for), and a conflict is shown if the action changed the same text.
 - Typing into the command menu right as it opens no longer gets erased (Enter could run the wrong command).
 - On phones, labelled buttons in dialogs and banners (such as Back up now) are no longer squeezed into an icon-sized box.

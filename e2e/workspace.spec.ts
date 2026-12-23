@@ -702,6 +702,32 @@ test('[[links]] complete document names and open the linked document', async ({
   await expect(page).toHaveURL(roadmap);
 });
 
+test('clicking a [[link]] to a missing document creates it', async ({ page, isMobile }) => {
+  await ready(page);
+  const name = page.getByRole('textbox', { name: 'Document name' });
+  const source = page.getByRole('textbox', { name: 'Markdown source' });
+  await replaceMarkdown(page, 'Markdown source', 'Then [[Next steps|what follows]].');
+  await showView(page, 'Preview', isMobile);
+  const link = page.locator('.markdown-body').getByRole('link', { name: 'what follows' });
+  await expect(link).toHaveAttribute('title', 'Create “Next steps”');
+  await link.click();
+  await expect(name).toHaveValue('Next steps.md');
+  // Ready to write, on phones too.
+  await expect(source).toBeVisible();
+  await expect(source).toBeFocused();
+  await expect(source).toContainText('# Next steps');
+  await page.keyboard.insertText('First, rest.');
+  await expect(source.locator('.cm-line')).toHaveText(['# Next steps', '', 'First, rest.']);
+
+  // The link now opens that document instead of creating another.
+  await page.goBack();
+  await expect(name).toHaveValue('Getting started.md');
+  await showView(page, 'Preview', isMobile);
+  await expect(link).toHaveAttribute('href', /^#\/doc\//);
+  await link.click();
+  await expect(name).toHaveValue('Next steps.md');
+});
+
 test('backlinks list linking documents, and renaming offers to update links', async ({
   page,
   isMobile,

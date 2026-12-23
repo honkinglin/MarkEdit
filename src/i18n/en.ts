@@ -254,6 +254,7 @@ export const en = {
   zoomOut: 'Zoom out',
   mapNodeLabel: (name: string, folder: string, outgoing: number, incoming: number) =>
     `${name}${folder ? ` (${folder})` : ''}: links to ${outgoing}, linked from ${incoming}`,
+  createLinkedDocument: (name: string) => `Create “${name}”`,
   noDocumentsToMap: 'No linked documents yet. Write [[Name]] to link one document to another.',
   documentMapHint:
     'Links are written as [[Name]]. Click a document to open it; drag to move the map.',

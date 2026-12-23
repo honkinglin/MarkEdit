@@ -58,7 +58,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 - **Sort** by recently edited, name, or recently created; the choice is remembered.
 - **Bulk actions.** Select several documents to tag, pin, export as a .zip, or move to the trash at once.
 - **Compare versions.** In Version history, compare any version with the current text line by line and take back individual changes, or restore the whole version. A document's ⋯ menu compares it with the open document, for example to merge two copies.
-- **Link documents.** Type `[[` for a list of document names; `[[Name]]` or `[[Name|label]]` becomes a link in the preview that opens that document. The status bar lists documents that link to the open one, and renaming a document offers to update links to it.
+- **Link documents.** Type `[[` for a list of document names; `[[Name]]` or `[[Name|label]]` becomes a link in the preview that opens that document. A link to a name that does not exist yet has a dashed underline; click it to create that document. The status bar lists documents that link to the open one, and renaming a document offers to update links to it.
 
 ### Writing aids
 

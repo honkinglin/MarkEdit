@@ -11,7 +11,13 @@ import {
 } from '@codemirror/autocomplete';
 import { writingExtensions } from './editorExtensions';
 import type { Completion } from '@codemirror/autocomplete';
-import { documentLinkCompletions, linkDocuments, linksTo, renameLinks } from './docLinks';
+import {
+  documentLinkCompletions,
+  linkDocuments,
+  linksTo,
+  newDocumentName,
+  renameLinks,
+} from './docLinks';
 
 const docs = [
   { id: 'a1', name: 'Roadmap.md', deletedAt: null },
@@ -33,6 +39,41 @@ describe('linkDocuments', () => {
       '[[Nope]] [[Old]] `[[Roadmap]]`\n```\n[[Roadmap]]\n```\n[Roadmap](#/doc/a1)',
     );
     expect(linked.split('\n')).toHaveLength(source.split('\n').length);
+  });
+});
+
+describe('links to documents that do not exist yet', () => {
+  const link = (source: string) => linkDocuments(source, docs, (name) => `Create "${name}"`);
+
+  it('become links that carry the name and a hint', () => {
+    expect(link('[[Next steps.md|later]] [[Roadmap]]')).toBe(
+      '[later](#/new/Next%20steps "Create \\"Next steps\\"") [Roadmap](#/doc/a1)',
+    );
+    const href = /\]\((\S+) /.exec(link('[[Plan (v2) 中文]]'))![1];
+    expect(href).not.toMatch(/[()]/);
+    expect(newDocumentName(href)).toBe('Plan (v2) 中文');
+    expect(link('[[Old]]')).toContain('#/new/Old');
+  });
+
+  it('leaves code, math, front matter, citations, and embeds alone', () => {
+    for (const source of [
+      '`[[Nope]]`',
+      '$[[a]]$ and $$[[b]]$$',
+      '$$\n[[a]]\n$$',
+      '---\ntags: [[a]]\n---\ntext',
+      '[[1]](https://example.com)',
+      '![[photo.png]] \\[[x]]',
+      '[[ ]]',
+    ])
+      expect(link(source)).toBe(source);
+    expect(link('---\na: 1\n---\n[[New]]')).toMatch(/^---\na: 1\n---\n\[New\]\(#\/new\/New /);
+  });
+
+  it('reads names only from its own links', () => {
+    expect(newDocumentName('#/doc/a1')).toBeNull();
+    expect(newDocumentName('#/new/%E0%A4%A')).toBeNull();
+    expect(newDocumentName('#/new/')).toBeNull();
+    expect(newDocumentName(null)).toBeNull();
   });
 });
 

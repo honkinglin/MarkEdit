@@ -207,6 +207,24 @@ describe('syncOnce', () => {
     );
   });
 
+  it('keeps both versions when the other side changes while a pass is running', async () => {
+    const laptop = device();
+    const doc = laptop.add('Plan.md', 'start');
+    await laptop.sync();
+    laptop.edit(doc, { content: 'laptop' });
+    const list = laptop.list.bind(laptop);
+    // The pass has read Dropbox's file list; the phone saves before the laptop uploads.
+    laptop.list = async () => {
+      dropbox.put('/Plan.md', 'phone');
+      return list();
+    };
+    await laptop.sync();
+    laptop.list = list;
+    await laptop.sync();
+    expect(laptop.docs.map((entry) => entry.content).sort()).toEqual(['laptop', 'phone']);
+    expect(dropbox.paths()).toHaveLength(2);
+  });
+
   it('moves deletions both ways without losing edited text', async () => {
     const laptop = device();
     const kept = laptop.add('Keep.md', 'a');

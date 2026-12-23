@@ -3,6 +3,7 @@
  * turns them into links to `#/doc/<id>`; the editor completes names after [[.
  */
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete';
+import { splitFrontMatter } from '../../packages/editor/src/lib/markdown';
 
 export interface Linkable {
   id: string;
@@ -29,28 +30,33 @@ function index(documents: readonly Linkable[]) {
 
 type LinkReplacer = (match: string, target: string, label: string | undefined) => string;
 
-/** Applies `replace` to every [[link]] outside fenced and inline code. Line count is kept. */
+/**
+ * Applies `replace` to every [[link]] outside code and math (`$[[a]]$` is a matrix).
+ * `[[1]](url)`, `![[image]]`, and `\[[text]]` are not links. Line count is kept.
+ */
 function mapLinks(markdown: string, replace: LinkReplacer) {
   if (!markdown.includes('[[')) return markdown;
   let fence: string | null = null;
   return markdown
     .split('\n')
     .map((line) => {
-      const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+      const marker = /^\s{0,3}(`{3,}|~{3,}|\${2,}(?=[^$]*$))/.exec(line)?.[1];
       if (marker) {
         if (fence === null) fence = marker;
         else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
         return line;
       }
       if (fence !== null || !line.includes('[[')) return line;
-      // Leave inline code spans alone.
+      // Leave inline code and math spans alone.
       return line
-        .split(/(`+[^`]*?`+)/)
+        .split(/(`+[^`]*?`+|\$+[^$]+\$+)/)
         .map((part, position) =>
           position % 2
             ? part
-            : part.replace(LINK, (match, target: string, label?: string) =>
-                replace(match, target, label),
+            : part.replace(LINK, (match, target: string, label: string | undefined, at: number) =>
+                part[at + match.length] === '(' || /[!\\]/.test(part[at - 1] ?? '')
+                  ? match
+                  : replace(match, target, label),
               ),
         )
         .join('');
@@ -58,17 +64,51 @@ function mapLinks(markdown: string, replace: LinkReplacer) {
     .join('\n');
 }
 
-/** Rewrites resolvable [[links]] outside code; unknown names stay as written. Line count is kept. */
-export function linkDocuments(markdown: string, documents: readonly Linkable[]) {
+const NEW_DOCUMENT = '#/new/';
+/** The name in a link made for a document that does not exist yet, or null. */
+export function newDocumentName(href: string | null | undefined) {
+  if (!href?.startsWith(NEW_DOCUMENT)) return null;
+  try {
+    return displayName(decodeURIComponent(href.slice(NEW_DOCUMENT.length))) || null;
+  } catch {
+    return null;
+  }
+}
+function newDocumentHref(name: string) {
+  try {
+    const encoded = encodeURIComponent(name).replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return NEW_DOCUMENT + encoded;
+  } catch {
+    // Half of a surrogate pair cannot be written in a URL.
+    return null;
+  }
+}
+
+/**
+ * Rewrites [[links]] outside code and front matter. Names without a document stay
+ * as written, or, given `hint` (a tooltip for the name), become links the app
+ * handles by creating the document. Line count is kept.
+ */
+export function linkDocuments(
+  markdown: string,
+  documents: readonly Linkable[],
+  hint?: (name: string) => string,
+) {
   if (!markdown.includes('[[')) return markdown;
+  const { frontMatter, body } = splitFrontMatter(markdown);
+  // The body starts with one blank line for each front matter line.
+  const text = frontMatter ? body.slice(frontMatter.endLine) : markdown;
   const byName = index(documents);
-  if (byName.size === 0) return markdown;
-  return mapLinks(markdown, (match, target, label) => {
+  const linked = mapLinks(text, (match, target, label) => {
+    const shown = (label ?? target).trim().replace(/([[\]\\])/g, '\\$1');
     const id = byName.get(linkName(target));
-    if (!id) return match;
-    const text = (label ?? target).trim().replace(/([[\]\\])/g, '\\$1');
-    return `[${text}](#/doc/${id})`;
+    if (id) return `[${shown}](#/doc/${id})`;
+    const name = displayName(target);
+    const href = hint && name && shown ? newDocumentHref(name) : null;
+    if (!hint || !href) return match;
+    return `[${shown}](${href} "${hint(name).replace(/(["\\])/g, '\\$1')}")`;
   });
+  return markdown.slice(0, markdown.length - text.length) + linked;
 }
 
 /** Whether the Markdown links to a document called `name`. */

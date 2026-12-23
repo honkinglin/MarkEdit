@@ -237,6 +237,7 @@ export const zh = {
   zoomOut: '缩小',
   mapNodeLabel: (name: string, folder: string, outgoing: number, incoming: number) =>
     `${name}${folder ? `（${folder}）` : ''}：链接到 ${outgoing} 篇，被 ${incoming} 篇链接`,
+  createLinkedDocument: (name: string) => `新建“${name}”`,
   noDocumentsToMap: '还没有互相链接的文档。写 [[文档名]] 就能链接到另一篇文档。',
   documentMapHint: '链接写作 [[文档名]]。点击文档即可打开，拖动可移动图。',
   textSettings: '文字设置',

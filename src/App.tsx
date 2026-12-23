@@ -52,7 +52,7 @@ import type { EditorView } from '@codemirror/view';
 import { editTable, tableEdits, writingExtensions } from './lib/editorExtensions';
 import type { CursorInfo } from './lib/editorExtensions';
 import { readGoals, writeGoals } from './lib/writingStats';
-import { linkName, linkDocuments, linksTo, renameLinks } from './lib/docLinks';
+import { linkName, linkDocuments, linksTo, newDocumentName, renameLinks } from './lib/docLinks';
 import { HistoryPanel } from './components/HistoryPanel';
 import type { IncomingShare } from './components/SharedView';
 import { decodeShare, shareData } from './lib/share';
@@ -167,7 +167,7 @@ export default function App() {
   const [initialRoute] = useState(routeDocumentId);
   const [defaultTitle] = useState(() => document.title);
   const workspace = useWorkspace(initialRoute);
-  const { active, documents, status, error, conflict, busy, ready } = workspace;
+  const { active, documents, status, error, conflict, busy, locked, ready } = workspace;
   const [preferences] = useState(readPreferences);
   const [dark, setDark] = useState(preferences.dark);
   const [ratio, setRatio] = useState(preferences.ratio);
@@ -315,7 +315,11 @@ export default function App() {
         : [],
     [documents, activeId, activeName],
   );
-  const linkedPreview = useMemo(() => linkDocuments(preview, documents), [preview, documents]);
+  const linkedPreview = useMemo(
+    () => linkDocuments(preview, documents, messages.createLinkedDocument),
+    // The hint is translated, so it changes with the language.
+    [preview, documents, language],
+  );
   const [goals, setGoals] = useState(readGoals);
   const [goalEditor, setGoalEditor] = useState(false);
   function setGoal(goal: number | null) {
@@ -665,6 +669,31 @@ export default function App() {
     if (narrow) setSidebar(false);
     void run(workspace.create({ name, content }), messages.documentCreated);
   }
+  /** Clicking a [[link]] to a document that does not exist yet creates it. */
+  function followNewLink(event: ReactMouseEvent<HTMLElement>) {
+    const link = (event.target as HTMLElement).closest('a');
+    const name = newDocumentName(link?.getAttribute('href'));
+    if (!name) return;
+    event.preventDefault();
+    if (!ready || busy) return;
+    // The preview can be a moment behind the library.
+    const existing = documents.find(
+      (doc) => doc.deletedAt === null && linkName(doc.name) === linkName(name),
+    );
+    if (existing) {
+      openDocument(existing.id);
+      return;
+    }
+    protectStorage();
+    void workspace
+      .create({ name: markdownFilename(name), content: `# ${name}\n\n`, folder: active?.folder })
+      .then((created) => {
+        if (!created) return;
+        notify(messages.documentCreated);
+        // Start writing below the heading.
+        whenEditorReady(() => editor.current?.jumpToLine(3));
+      });
+  }
   // The picker must open inside the click, so choose the path synchronously.
   function openFiles() {
     protectStorage();
@@ -921,11 +950,23 @@ export default function App() {
       requestAnimationFrame(() => requestAnimationFrame(command));
     } else command();
   }
+  /**
+   * Runs a source command once the editor shows the document that was just opened
+   * and accepts input: it is replaced for each document, which takes a few frames.
+   */
+  function whenEditorReady(command: () => void, frames = 120) {
+    const shown = editorView.current;
+    if (
+      shown?.contentDOM.isContentEditable &&
+      shown.state.doc.toString() === workspace.peek()?.content
+    )
+      withSource(command);
+    else if (frames > 0) requestAnimationFrame(() => whenEditorReady(command, frames - 1));
+  }
   async function openAtLine(id: string, line: number) {
     setFindAllOpen(false);
     if (id !== active?.id && !(await workspace.switchDocument(id))) return;
-    // Wait for the editor to show the newly opened document.
-    requestAnimationFrame(() => withSource(() => editor.current?.jumpToLine(line)));
+    whenEditorReady(() => editor.current?.jumpToLine(line));
   }
   async function replaceEverywhere(
     ids: string[],
@@ -1281,7 +1322,7 @@ export default function App() {
                   aria-label={messages.documentName}
                   value={active.name}
                   placeholder={messages.untitledMd}
-                  disabled={busy}
+                  disabled={locked}
                   spellCheck={false}
                   onChange={(event) => workspace.edit({ name: event.target.value })}
                   onFocus={() => (nameAtFocus.current = active.name)}
@@ -1496,7 +1537,7 @@ export default function App() {
                     value={active.content}
                     onChange={(content) => workspace.edit({ content })}
                     dark={dark}
-                    disabled={busy}
+                    disabled={locked}
                     locale={language}
                   />
                 </div>
@@ -1512,6 +1553,7 @@ export default function App() {
                     className="preview-scroll"
                     ref={previewContainer}
                     onScroll={previewScroll}
+                    onClick={followNewLink}
                     onDoubleClick={revealSource}
                   >
                     <MarkdownPreview
@@ -1702,7 +1744,7 @@ export default function App() {
         <Suspense fallback={null}>
           <PresentationView
             open={presenting && !!active}
-            markdown={linkedPreview}
+            markdown={presenting ? linkDocuments(preview, documents) : ''}
             title={active?.name.replace(/\.md$/i, '') ?? ''}
             locale={language}
             resolveImage={resolveAsset}

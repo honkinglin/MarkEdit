@@ -55,6 +55,16 @@ async function openStorage(page: Page) {
   return page.getByRole('dialog', { name: 'Storage and backup' });
 }
 
+async function syncNow(page: Page) {
+  await page.keyboard.press('ControlOrMeta+k');
+  const search = page.getByRole('combobox', { name: 'Search commands and documents' });
+  await search.fill('Sync with Dropbox now');
+  // Unavailable while an automatic pass is running.
+  await expect(page.getByRole('option', { name: /Sync with Dropbox now/ })).toBeEnabled();
+  await search.press('Enter');
+  await expect(search).toBeHidden();
+}
+
 async function connect(page: Page, checkAccessibility = false) {
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Markdown source' })).toBeVisible();
@@ -98,11 +108,7 @@ test('documents sync through Dropbox between two browsers', async ({
 
   // Another device adds a file; Sync now brings it in.
   dropbox.put('/From the phone.md', '# Hello from the phone');
-  await laptop.keyboard.press('ControlOrMeta+k');
-  await laptop
-    .getByRole('combobox', { name: 'Search commands and documents' })
-    .fill('Sync with Dropbox now');
-  await laptop.getByRole('combobox', { name: 'Search commands and documents' }).press('Enter');
+  await syncNow(laptop);
   const library = laptop.getByRole('complementary', { name: 'Document library' });
   await expect(
     library.getByRole('button', { name: 'From the phone.md', exact: true }),
@@ -134,11 +140,7 @@ test('documents sync through Dropbox between two browsers', async ({
   await laptop.getByRole('button', { name: 'Getting started.md', exact: true }).click();
   await replaceMarkdown(laptop, 'Markdown source', '# Written on the laptop\n\nlaptop line');
   dropbox.put('/Getting started.md', '# Written on the laptop\n\nphone line');
-  await laptop.keyboard.press('ControlOrMeta+k');
-  await laptop
-    .getByRole('combobox', { name: 'Search commands and documents' })
-    .fill('Sync with Dropbox now');
-  await laptop.getByRole('combobox', { name: 'Search commands and documents' }).press('Enter');
+  await syncNow(laptop);
   const banner = laptop.getByText('“Getting started.md” was changed here and on another device');
   await expect(banner).toBeVisible({ timeout: 15_000 });
   await laptop.getByRole('button', { name: 'Compare', exact: true }).click();

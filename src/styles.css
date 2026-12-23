@@ -998,6 +998,10 @@ body.resizing .pane-splitter {
   color: var(--accent);
   text-underline-offset: 3px;
 }
+/* A [[link]] to a document that does not exist yet; clicking creates it. */
+.markdown-body a[href^='#/new/'] {
+  text-decoration-style: dashed;
+}
 .markdown-body img {
   max-width: 100%;
   height: auto;

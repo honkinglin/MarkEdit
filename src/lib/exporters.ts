@@ -20,6 +20,8 @@ export async function cleanPreview(article: HTMLElement): Promise<HTMLElement> {
     .forEach((node) => node.remove());
   clone.querySelectorAll('.katex-mathml').forEach((node) => node.replaceWith(...node.childNodes));
   clone.querySelectorAll('annotation').forEach((node) => node.remove());
+  // Links between documents only work inside the app; keep their text.
+  clone.querySelectorAll('a[href^="#/"]').forEach((link) => link.replaceWith(...link.childNodes));
   // GitHub-style anchors (#my-heading) point at the heading's own id in the export.
   const ids = new Set(Array.from(clone.querySelectorAll('[id]'), (node) => node.id));
   const slugs = new Map(

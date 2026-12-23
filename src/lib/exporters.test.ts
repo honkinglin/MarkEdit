@@ -27,6 +27,13 @@ describe('exporters', () => {
     expect(clean.querySelector('h2')?.id).toBe('a');
   });
 
+  it('keeps only the text of links between documents', async () => {
+    const clean = await cleanPreview(
+      article('<p>See <a href="#/doc/a1"><em>Plan</em></a> and <a href="#/new/B">B</a></p>'),
+    );
+    expect(clean.innerHTML).toBe('<p>See <em>Plan</em> and B</p>');
+  });
+
   it('points GitHub-style heading links at the exported heading ids', async () => {
     const clean = await cleanPreview(
       article(

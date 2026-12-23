@@ -295,6 +295,31 @@ describe('sync', () => {
     repo.close();
   });
 
+  it('leaves the inputs usable and shows typing while a sync pass is being applied', async () => {
+    await mount();
+    const id = api.active!.id;
+    const { revision } = (await api.syncDocuments()).find((doc) => doc.id === id)!;
+    let pass!: Promise<void>;
+    act(() => {
+      pass = api.applySync([{ kind: 'link', id, revision, sync: link }]);
+    });
+    expect(api).toMatchObject({ busy: true, locked: false });
+    act(() => api.edit({ name: 'Typed.md' }));
+    expect(api.active!.name).toBe('Typed.md');
+    await act(() => pass);
+    expect(api).toMatchObject({ busy: false, locked: false });
+    expect(api.active!.name).toBe('Typed.md');
+
+    // Actions the person starts still lock them.
+    let switched!: Promise<boolean>;
+    act(() => {
+      switched = api.create({ name: 'b.md', content: '' });
+    });
+    expect(api.locked).toBe(true);
+    await act(async () => void (await switched));
+    expect(api.locked).toBe(false);
+  });
+
   it('flags a conflict when a pull changes the text being typed into', async () => {
     await mount();
     const id = api.active!.id;

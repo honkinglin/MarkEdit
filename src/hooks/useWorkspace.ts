@@ -27,6 +27,8 @@ export function useWorkspace(initialId: string | null = null) {
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** An action the person started is running; background sync leaves the inputs usable. */
+  const [locked, setLocked] = useState(false);
   const [epoch, setEpoch] = useState(0);
   const [recovered, setRecovered] = useState<Recovered>(null);
   // A copy is made once per rescued document, even if loading runs twice.
@@ -44,14 +46,22 @@ export function useWorkspace(initialId: string | null = null) {
     null,
   );
 
-  const select = useCallback((doc: DocumentRecord | null) => {
-    current.current = doc;
-    dirty.current = false;
-    conflicted.current = false;
-    setConflict(false);
-    setActive(doc);
-    setStatus('saved');
+  /** Displays a document with any held typing, so inputs never fall back to older text. */
+  const show = useCallback((doc: DocumentRecord | null) => {
+    const typed = held.current;
+    setActive(doc && typed?.id === doc.id ? { ...doc, ...typed.patch } : doc);
   }, []);
+  const select = useCallback(
+    (doc: DocumentRecord | null) => {
+      current.current = doc;
+      dirty.current = false;
+      conflicted.current = false;
+      setConflict(false);
+      show(doc);
+      setStatus('saved');
+    },
+    [show],
+  );
   const refresh = useCallback(async () => {
     if (repository.current) setDocuments(await repository.current.list());
   }, []);
@@ -156,7 +166,7 @@ export function useWorkspace(initialId: string | null = null) {
             const next = { ...saved, name: current.current.name, content: current.current.content };
             current.current = next;
             dirty.current = changed;
-            setActive(next);
+            show(next);
             setStatus(changed ? 'pending' : 'saved');
             if (!changed) clearRescue(saved.id);
           }
@@ -173,7 +183,7 @@ export function useWorkspace(initialId: string | null = null) {
       });
     tail.current = job.catch(() => undefined);
     return job;
-  }, [refresh, notify, report]);
+  }, [refresh, notify, report, show]);
 
   useEffect(() => {
     if (status !== 'pending' || busy) return;
@@ -275,6 +285,7 @@ export function useWorkspace(initialId: string | null = null) {
           patch: {},
         };
       held.current.patch = { ...held.current.patch, ...patch };
+      show(open);
       return;
     }
     current.current = { ...current.current, ...patch };
@@ -282,10 +293,16 @@ export function useWorkspace(initialId: string | null = null) {
     setActive(current.current);
     setStatus(conflicted.current ? 'error' : 'pending');
   }
-  async function action(run: (repo: DocumentRepository) => Promise<void>, skipSave = false) {
+  async function action(
+    run: (repo: DocumentRepository) => Promise<void>,
+    skipSave = false,
+    background = false,
+  ) {
     if (actionLock.current) return false;
     actionLock.current = true;
     setBusy(true);
+    // Disabling an input drops its focus, and with it whatever is typed next.
+    if (!background) setLocked(true);
     try {
       if (!skipSave) await flush();
       else await tail.current;
@@ -301,6 +318,7 @@ export function useWorkspace(initialId: string | null = null) {
     } finally {
       actionLock.current = false;
       setBusy(false);
+      setLocked(false);
       replay();
     }
   }
@@ -342,6 +360,7 @@ export function useWorkspace(initialId: string | null = null) {
     error,
     conflict,
     busy,
+    locked,
     ready: !!repository.current,
     /** Set once when edits from the previous visit were restored. */
     recovered,
@@ -445,15 +464,19 @@ export function useWorkspace(initialId: string | null = null) {
     applySync: async (changes: LocalChange[]) => {
       for (let attempt = 0; actionLock.current && attempt < 40; attempt += 1)
         await new Promise((resolve) => setTimeout(resolve, 250));
-      const ok = await action(async (repo) => {
-        await repo.applySync(changes);
-        const open = current.current;
-        if (!open) return;
-        const fresh = await repo.get(open.id);
-        if (fresh && fresh.deletedAt === null) {
-          if (fresh.revision !== open.revision) select(fresh);
-        } else select((await repo.list()).find((doc) => doc.deletedAt === null) ?? null);
-      });
+      const ok = await action(
+        async (repo) => {
+          await repo.applySync(changes);
+          const open = current.current;
+          if (!open) return;
+          const fresh = await repo.get(open.id);
+          if (fresh && fresh.deletedAt === null) {
+            if (fresh.revision !== open.revision) select(fresh);
+          } else select((await repo.list()).find((doc) => doc.deletedAt === null) ?? null);
+        },
+        false,
+        true,
+      );
       if (!ok) throw new Error(messages.theDocumentLibraryIsNotReady);
     },
     unlinkSync: () =>
