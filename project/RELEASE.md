@@ -4,6 +4,8 @@ The React package is `react-markedit`; the first version is `0.1.0`. The private
 
 ## Prepare an exact candidate
 
+Use the Node version in `.nvmrc`. Other versions can compress the tarball differently: its checksum then differs from the one the release workflow builds, the example lockfile changes there, and publishing stops because the commit is not clean. In a CI run, `release:verify` must print `"dirty": false`.
+
 ```bash
 npm ci
 npx playwright install --with-deps chromium firefox webkit
