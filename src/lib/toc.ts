@@ -1,5 +1,5 @@
 import { getHeadings } from './headings';
-import { splitFrontMatter } from '../../packages/editor/src/lib/markdown';
+import { splitFrontMatter } from '../../packages/editor/src/lib/frontMatter';
 
 /** Characters that would end or break a link label. */
 const escapeLabel = (text: string) => text.replace(/[\\[\]`*_<]/g, '\\$&');

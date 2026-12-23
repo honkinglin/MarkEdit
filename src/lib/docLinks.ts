@@ -3,7 +3,7 @@
  * turns them into links to `#/doc/<id>`; the editor completes names after [[.
  */
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete';
-import { splitFrontMatter } from '../../packages/editor/src/lib/markdown';
+import { splitFrontMatter } from '../../packages/editor/src/lib/frontMatter';
 
 export interface Linkable {
   id: string;

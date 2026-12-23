@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isoDate, templates } from './templates';
 import { splitSlides } from './slides';
-import { splitFrontMatter } from '../../packages/editor/src/lib/markdown';
+import { splitFrontMatter } from '../../packages/editor/src/lib/frontMatter';
 
 describe('templates', () => {
   it('formats dates in local time', () => {

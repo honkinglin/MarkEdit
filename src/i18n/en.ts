@@ -52,6 +52,8 @@ export const en = {
   switchToChinese: 'Switch interface language to Chinese',
   switchToEnglish: 'Switch interface language to English',
   openCommandMenu: 'Open command menu',
+  previewLoadFailed: 'The preview could not load. Your writing is not affected.',
+  retryPreview: 'Load the preview again',
   exportFailed: 'Export failed. Try again, or switch to the preview and retry.',
   markdownFile: 'Markdown (.md)',
   markdownWithImages: 'Markdown with images (.zip)',

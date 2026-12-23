@@ -44,7 +44,7 @@ import {
 } from 'lucide-react';
 import { MarkdownEditor } from './components/MarkdownEditor';
 import type { MarkdownEditorHandle } from './components/MarkdownEditor';
-import { MarkdownPreview } from './components/MarkdownPreview';
+import { DeferredPreview } from './components/DeferredPreview';
 import { DocumentSidebar } from './components/DocumentSidebar';
 import type { Command } from './components/CommandMenu';
 import { StatusBar } from './components/StatusBar';
@@ -719,6 +719,8 @@ export default function App() {
     while (committedPreview.current !== latestContent.current && Date.now() < deadline)
       await frame();
     const article = () => previewContainer.current?.querySelector<HTMLElement>('.markdown-body');
+    // Right after startup the preview itself may still be loading.
+    while (!article() && Date.now() < deadline) await frame();
     // Formulas and diagrams render asynchronously; give them a moment to finish.
     while (article()?.querySelector('.formula-loading, .diagram-loading') && Date.now() < deadline)
       await frame();
@@ -1556,7 +1558,7 @@ export default function App() {
                     onClick={followNewLink}
                     onDoubleClick={revealSource}
                   >
-                    <MarkdownPreview
+                    <DeferredPreview
                       value={linkedPreview}
                       onHeadings={receiveHeadings}
                       locale={language}

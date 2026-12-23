@@ -1,6 +1,6 @@
 import { getHeadings } from './headings';
 import type { Heading } from './headings';
-import { splitFrontMatter } from '../../packages/editor/src/lib/markdown';
+import { splitFrontMatter } from '../../packages/editor/src/lib/frontMatter';
 import { sectionEnd } from './sections';
 
 /** The document's headings, with line numbers that count front matter. */

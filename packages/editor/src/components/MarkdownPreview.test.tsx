@@ -92,7 +92,7 @@ describe('alerts, footnotes, and front matter', () => {
 
 describe('splitFrontMatter', () => {
   it('keeps line numbers and ignores unclosed or misplaced blocks', async () => {
-    const { splitFrontMatter } = await import('../lib/markdown');
+    const { splitFrontMatter } = await import('../lib/frontMatter');
     const split = splitFrontMatter('---\r\na: 1\r\n...\r\nBody');
     expect(split.frontMatter?.fields).toEqual([['a', '1']]);
     expect(split.body.split('\n')).toHaveLength(4);

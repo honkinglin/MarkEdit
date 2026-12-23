@@ -1,6 +1,5 @@
 import React, { Profiler } from 'react';
 import ReactDOM from 'react-dom/client';
-import { Analytics } from '@vercel/analytics/react';
 import App from './App';
 import { getSavedLocale, loadLocale } from './i18n';
 import './styles.css';
@@ -24,7 +23,11 @@ void loadLocale(getSavedLocale()).finally(() =>
       ) : (
         <App />
       )}
-      <Analytics />
     </React.StrictMode>,
   ),
 );
+
+// Visit counts are optional: they load last, and a blocker or no network is fine.
+void import('@vercel/analytics')
+  .then(({ inject }) => inject({ framework: 'react' }))
+  .catch(() => undefined);

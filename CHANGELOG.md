@@ -2,6 +2,7 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Markdown rendering is now a separate file, requested as soon as the app starts, so the editor no longer waits for it (initial JavaScript about 319 KB → 271 KB gzip). If it cannot load, the editor keeps working and the preview offers a retry; exports wait for it. Visit counting also loads after the app.
 - `[[Name]]` links to documents that do not exist yet show with a dashed underline in the preview; clicking one creates the document, in the same folder, ready to write. Links in math, front matter, `[[1]](url)` citations, and `![[embeds]]` are left as written.
 - HTML, PDF, and rich-text exports keep the text of links between documents instead of links that only work inside the app.
 - Sharing the site's address shows a preview card with an image in chat apps and social networks.

@@ -51,6 +51,8 @@ export const zh = {
   switchToChinese: '切换界面语言为中文',
   switchToEnglish: '切换界面语言为英文',
   openCommandMenu: '打开命令菜单',
+  previewLoadFailed: '预览加载失败，不影响你继续写作。',
+  retryPreview: '重新加载预览',
   exportFailed: '导出失败。请重试，或切换到预览后再试。',
   markdownFile: 'Markdown (.md)',
   markdownWithImages: 'Markdown 及图片 (.zip)',

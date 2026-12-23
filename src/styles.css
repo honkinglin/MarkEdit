@@ -902,6 +902,13 @@ body.resizing .pane-splitter {
   flex: 1;
 }
 
+/* Shown when the preview's code could not be fetched */
+.preview-failed {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
 /* Rendered Markdown */
 .markdown-body {
   padding: 30px 38px 60px;
