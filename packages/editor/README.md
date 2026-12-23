@@ -21,7 +21,7 @@ npm ci
 npm run pack:lib
 ```
 
-Install `.benchmarks/react-markedit-0.1.0.tgz` in another React 19 application, then import the styles explicitly:
+Install `.benchmarks/react-markedit-<version>.tgz` in another React 19 application, then import the styles explicitly:
 
 ```tsx
 import { useState } from 'react';

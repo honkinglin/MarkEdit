@@ -139,7 +139,7 @@ npm run example:setup
 npm run example:dev
 ```
 
-To use it in another React 19 application, install the generated `.benchmarks/react-markedit-0.1.0.tgz`.
+To use it in another React 19 application, install the generated `.benchmarks/react-markedit-<version>.tgz`.
 
 Read the [API and integration guide](packages/editor/README.md) for state contracts, extension points, styles, and browser requirements. The host application supplies image uploads through `uploadImage`.
 

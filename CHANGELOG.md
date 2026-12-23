@@ -71,6 +71,13 @@
 - Fixed: edits made in the last moment before closing or reloading the page could be lost while autosave was pending. Unsaved text is now kept synchronously and restored on the next visit (as a separate copy if the document changed elsewhere); the leave-page prompt only appears if it cannot be kept.
 - Fixed: Safari could announce “a new version is available” on the very first visit, which also hid the backup reminder.
 
+## 0.2.0 — react-markedit
+
+- `MarkdownPreview`: `onToggleTask`, `resolveImage`, callouts, front matter, GitHub-style anchors (`Heading.slug`), 25 more highlighted languages, and long documents rendered in parts.
+- `MarkdownEditor`: find and replace (`openFind` on the ref), formatting shortcuts, four new toolbar items, and relative paths from `uploadImage`.
+- Both: `locale` (`en` or `zh`), with the `EditorLocale` type exported.
+- Upgrade notes: [releases/0.2.0.md](releases/0.2.0.md).
+
 ## 0.1.0 — react-markedit initial package release
 
 - Publishable package name `react-markedit`, English installation/API documentation, and public package metadata.
