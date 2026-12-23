@@ -1,5 +1,6 @@
 import { messages } from '../i18n';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { DragEvent as ReactDragEvent } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { Heading } from '../lib/headings';
 import { siblingTarget } from '../lib/sections';
@@ -20,6 +21,8 @@ export function Outline({
   const hintId = useId();
   const [dragging, setDragging] = useState<number | null>(null);
   const [drop, setDrop] = useState<number | null>(null);
+  // The drop itself reads this: on a busy page it can arrive before the state above renders.
+  const dragged = useRef<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
   // After a move, focus follows the section once the outline catches up.
   const refocus = useRef<{ index: number; text: string } | null>(null);
@@ -38,6 +41,17 @@ export function Outline({
       ?.querySelectorAll<HTMLElement>('.outline-jump')
       [pending.index]?.focus({ preventScroll: false });
   }, [headings]);
+
+  function drag(index: number | null) {
+    dragged.current = index;
+    setDragging(index);
+    if (index === null) setDrop(null);
+  }
+  /** Where a section dropped at the pointer goes: before `index`, or after it. */
+  function dropIndex(event: ReactDragEvent<HTMLElement>, index: number) {
+    const box = event.currentTarget.getBoundingClientRect();
+    return event.clientY < box.top + box.height / 2 ? index : index + 1;
+  }
 
   async function move(from: number, to: number | null, direction?: 'up' | 'down') {
     if (!onMove || to === null) return;
@@ -69,17 +83,17 @@ export function Outline({
         className="outline-list"
         ref={list}
         onDragOver={(event) => {
-          if (dragging === null || event.target !== event.currentTarget) return;
+          if (dragged.current === null || event.target !== event.currentTarget) return;
           // Below the last heading: to the end.
           event.preventDefault();
           setDrop(headings.length);
         }}
         onDrop={(event) => {
-          if (event.target !== event.currentTarget || dragging === null) return;
+          const from = dragged.current;
+          if (event.target !== event.currentTarget || from === null) return;
           event.preventDefault();
-          void move(dragging, headings.length);
-          setDragging(null);
-          setDrop(null);
+          void move(from, headings.length);
+          drag(null);
         }}
       >
         {headings.map((heading, index) => {
@@ -96,18 +110,17 @@ export function Outline({
               }
               style={{ paddingLeft: (heading.depth - 1) * 12 }}
               onDragOver={(event) => {
-                if (dragging === null) return;
+                if (dragged.current === null) return;
                 event.preventDefault();
-                const box = event.currentTarget.getBoundingClientRect();
-                setDrop(event.clientY < box.top + box.height / 2 ? index : index + 1);
+                setDrop(dropIndex(event, index));
               }}
               onDrop={(event) => {
-                if (dragging === null || drop === null) return;
+                const from = dragged.current;
+                if (from === null) return;
                 event.preventDefault();
                 event.stopPropagation();
-                void move(dragging, drop);
-                setDragging(null);
-                setDrop(null);
+                void move(from, dropIndex(event, index));
+                drag(null);
               }}
             >
               <button
@@ -119,12 +132,9 @@ export function Outline({
                 onDragStart={(event) => {
                   event.dataTransfer.effectAllowed = 'move';
                   event.dataTransfer.setData('text/plain', heading.text);
-                  setDragging(index);
+                  drag(index);
                 }}
-                onDragEnd={() => {
-                  setDragging(null);
-                  setDrop(null);
-                }}
+                onDragEnd={() => drag(null)}
                 onClick={() => onJump(heading)}
                 onKeyDown={(event) => {
                   if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown'))
