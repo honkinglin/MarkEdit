@@ -56,6 +56,7 @@ import { linkName, linkDocuments, linksTo, newDocumentName, renameLinks } from '
 import { HistoryPanel } from './components/HistoryPanel';
 import type { IncomingShare } from './components/SharedView';
 import { decodeShare, shareData } from './lib/share';
+import { findTask } from './lib/tasks';
 import { onInstallAvailable, registerServiceWorker } from './lib/pwa';
 import type { InstallPromptEvent } from './lib/pwa';
 import type { SharedDocument } from './lib/share';
@@ -694,6 +695,27 @@ export default function App() {
         whenEditorReady(() => editor.current?.jumpToLine(3));
       });
   }
+  /** Ticks a task by editing its source, so undo works. Stable, for the memoized preview. */
+  const toggleTask = useCallback(
+    (line: number, checked: boolean) => {
+      const view = editorView.current;
+      if (!view || locked) return;
+      const text = view.state.doc.toString();
+      // The preview can be a moment behind; only touch the line it shows.
+      if (
+        text !== preview &&
+        text.split('\n', line)[line - 1] !== preview.split('\n', line)[line - 1]
+      )
+        return;
+      const at = findTask(text, line, !checked);
+      if (at === null) return;
+      view.dispatch({
+        changes: { from: at, to: at + 1, insert: checked ? 'x' : ' ' },
+        userEvent: 'input',
+      });
+    },
+    [locked, preview],
+  );
   // The picker must open inside the click, so choose the path synchronously.
   function openFiles() {
     protectStorage();
@@ -1563,6 +1585,7 @@ export default function App() {
                       onHeadings={receiveHeadings}
                       locale={language}
                       resolveImage={resolveAsset}
+                      onToggleTask={toggleTask}
                     />
                   </div>
                 </section>

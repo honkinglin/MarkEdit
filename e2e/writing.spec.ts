@@ -236,3 +236,48 @@ test('large pasted images are shrunk unless turned off', async ({ page, isMobile
   await showView(page, 'Preview', isMobile);
   await expect.poll(width).toBe(2400);
 });
+
+test('tasks can be ticked in the preview, and undone', async ({ page, isMobile }) => {
+  await ready(page);
+  await showView(page, 'Edit', isMobile);
+  // Set directly: typed line breaks would continue the list with another marker.
+  await page.evaluate(() => {
+    const { view } = (
+      document.querySelector('.cm-content') as unknown as {
+        cmTile: {
+          view: { state: { doc: { length: number } }; dispatch(change: object): void };
+        };
+      }
+    ).cmTile;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: '- [ ] first\n- [x] second' },
+    });
+  });
+  await showView(page, 'Preview', isMobile);
+  const boxes = page.locator('.markdown-body').getByRole('checkbox');
+  await expect(boxes).toHaveCount(2);
+  await boxes.nth(0).click();
+  await expect(boxes.nth(0)).toBeChecked();
+  // The keyboard works too, and focus stays on the box.
+  await boxes.nth(1).focus();
+  await page.keyboard.press('Space');
+  await expect(boxes.nth(1)).not.toBeChecked();
+  await expect(boxes.nth(1)).toBeFocused();
+  expect(await source(page)).toContain('[x] first');
+  expect(await source(page)).toContain('[ ] second');
+
+  if (isMobile) return;
+  await page.getByRole('textbox', { name: 'Markdown source' }).click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(boxes.nth(1)).toBeChecked();
+});
+
+test('code in more languages is highlighted', async ({ page, isMobile }) => {
+  await ready(page);
+  await showView(page, 'Edit', isMobile);
+  await replaceMarkdown(page, 'Markdown source', '```go\nfunc main\n```');
+  await showView(page, 'Preview', isMobile);
+  // The welcome document's code may still be shown for a moment.
+  const code = page.locator('.markdown-body pre').filter({ hasText: 'func main' });
+  await expect(code.locator('.hljs-keyword')).toHaveText('func');
+});

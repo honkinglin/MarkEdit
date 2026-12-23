@@ -27,6 +27,17 @@ describe('exporters', () => {
     expect(clean.querySelector('h2')?.id).toBe('a');
   });
 
+  it('exports tasks in their present state, and not clickable', async () => {
+    const source = article('<input type="checkbox" checked><input type="checkbox">');
+    const [first, second] = source.querySelectorAll('input');
+    first.checked = false;
+    second.checked = true;
+    const clean = await cleanPreview(source);
+    expect(clean.innerHTML).toBe(
+      '<input type="checkbox" disabled=""><input type="checkbox" checked="" disabled="">',
+    );
+  });
+
   it('keeps only the text of links between documents', async () => {
     const clean = await cleanPreview(
       article('<p>See <a href="#/doc/a1"><em>Plan</em></a> and <a href="#/new/B">B</a></p>'),

@@ -64,7 +64,7 @@ Controlled mode uses `value` as the source of truth. Update React state synchron
 
 In uncontrolled mode, later `defaultValue` changes do not reset content. Use a different React `key` when switching documents to reset content, selection, history, and pending uploads together. Theme, toolbar, and view changes do not recreate the editor. The component does not autosave; unmounting an uncontrolled instance discards its content.
 
-For content over 30,000 characters, preview updates are coalesced over 180 ms. Source editing and `onChange` do not wait for the preview, though a complete preview render can still occupy the main thread.
+For content over 30,000 characters, preview updates wait for a short pause in typing (120 ms, up to 500 ms for very long documents). Long documents are parsed and rendered in parts, so an edit only processes the part it touches. Source editing and `onChange` do not wait for the preview.
 
 ### Ref commands
 
@@ -107,7 +107,11 @@ const headings = getHeadings('# Heading', prefix);
 <MarkdownPreview value="# Heading" headingPrefix={prefix} theme="light" />;
 ```
 
-Required prop: `value: string`. Optional props: `locale`, `theme`, `className`, `style`, `headingPrefix`, `onHeadings`, and `resolveImage`. `resolveImage(src)` may return a URL, a promise of one, or `undefined` to keep the source; use it to display locally stored images. Keep the function identity stable. By default, each preview generates its own prefix with React `useId`; hosts must keep custom prefixes unique. `getHeadings(value, prefix = '', locale = 'en')` returns `{ id, text, depth, line, slug }[]` without reading the DOM; `slug` is the GitHub-style anchor (`my-heading`), and in-document links to it (`[Jump](#my-heading)`) scroll the preview to that heading.
+Required prop: `value: string`. Optional props: `locale`, `theme`, `className`, `style`, `headingPrefix`, `onHeadings`, `resolveImage`, and `onToggleTask`. `resolveImage(src)` may return a URL, a promise of one, or `undefined` to keep the source; use it to display locally stored images. Keep the function identity stable. By default, each preview generates its own prefix with React `useId`; hosts must keep custom prefixes unique. `getHeadings(value, prefix = '', locale = 'en')` returns `{ id, text, depth, line, slug }[]` without reading the DOM; `slug` is the GitHub-style anchor (`my-heading`), and in-document links to it (`[Jump](#my-heading)`) scroll the preview to that heading.
+
+### Clickable tasks
+
+Task list checkboxes are read-only by default. Pass `onToggleTask={(line, checked) => ...}` to make them clickable: it receives the source line (from 1) where the task's list item starts and the wanted state. Change `[ ]` or `[x]` in that line and pass the new `value`; the preview does not change by itself.
 
 ### Reuse the rendered outline
 

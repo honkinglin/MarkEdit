@@ -968,6 +968,9 @@ body.resizing .pane-splitter {
   accent-color: #527c58;
   margin-right: 8px;
 }
+.markdown-body input[type='checkbox']:enabled {
+  cursor: pointer;
+}
 .markdown-body pre {
   background: var(--sidebar);
   border: 1px solid var(--line);
@@ -1877,17 +1880,27 @@ body.resizing .pane-splitter {
 }
 .hljs-keyword,
 .hljs-selector-tag,
-.hljs-literal {
+.hljs-literal,
+.hljs-meta,
+.hljs-section,
+.hljs-deletion {
   color: #8054a3;
 }
 .hljs-string,
 .hljs-regexp,
-.hljs-attr {
+.hljs-attr,
+.hljs-addition,
+.hljs-selector-class,
+.hljs-selector-id {
   color: #2c7250;
 }
 .hljs-title,
 .hljs-function,
-.hljs-built_in {
+.hljs-built_in,
+.hljs-type,
+.hljs-name,
+.hljs-attribute,
+.hljs-variable {
   color: #286d9c;
 }
 .hljs-number,
@@ -1901,15 +1914,25 @@ body.resizing .pane-splitter {
 }
 .dark .hljs-keyword,
 .dark .hljs-selector-tag,
-.dark .hljs-literal {
+.dark .hljs-literal,
+.dark .hljs-meta,
+.dark .hljs-section,
+.dark .hljs-deletion {
   color: #cba5ef;
 }
 .dark .hljs-string,
-.dark .hljs-attr {
+.dark .hljs-attr,
+.dark .hljs-addition,
+.dark .hljs-selector-class,
+.dark .hljs-selector-id {
   color: #9bd6af;
 }
 .dark .hljs-title,
-.dark .hljs-built_in {
+.dark .hljs-built_in,
+.dark .hljs-type,
+.dark .hljs-name,
+.dark .hljs-attribute,
+.dark .hljs-variable {
   color: #91c9ef;
 }
 .dark .hljs-number {

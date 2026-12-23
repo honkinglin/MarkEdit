@@ -64,4 +64,9 @@ export interface MarkdownPreviewProps {
    * Return undefined to keep the original source. Keep the function stable to avoid re-rendering.
    */
   resolveImage?: (src: string) => string | undefined | Promise<string | undefined>;
+  /**
+   * Makes task list checkboxes clickable. Receives the source line (from 1) where the
+   * task's list item starts and the wanted state; update `value` to show it.
+   */
+  onToggleTask?: (line: number, checked: boolean) => void;
 }

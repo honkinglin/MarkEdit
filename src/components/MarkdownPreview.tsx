@@ -6,11 +6,13 @@ export function MarkdownPreview({
   onHeadings,
   locale,
   resolveImage,
+  onToggleTask,
 }: {
   value: string;
   onHeadings?: (headings: Heading[]) => void;
   locale?: EditorLocale;
   resolveImage?: (src: string) => string | undefined | Promise<string | undefined>;
+  onToggleTask?: (line: number, checked: boolean) => void;
 }) {
   return (
     <Preview
@@ -19,6 +21,7 @@ export function MarkdownPreview({
       onHeadings={onHeadings}
       locale={locale}
       resolveImage={resolveImage}
+      onToggleTask={onToggleTask}
     />
   );
 }

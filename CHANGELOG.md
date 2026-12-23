@@ -2,6 +2,9 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Task list checkboxes in the preview can be clicked; the source is updated and undo works. The package's `MarkdownPreview` gains `onToggleTask`.
+- Syntax highlighting for 25 more languages, among them Go, Java, Rust, C, C++, C#, Kotlin, Swift, PHP, Ruby, YAML, TOML, Dockerfile, and diff, each loaded when first used.
+- Fixed: HTML exports and rich-text copies could show a task's earlier state after it was edited.
 - Long documents: the preview is parsed and rendered in parts, so an edit only processes the part it touches. In a 1 MB document, the pauses of about a second after typing are now about 50 ms, and opening it takes about 1 s instead of 3 s (measured in Chromium on a laptop). This includes documents with footnotes; only definitions written inside lists or quotes, and headings inside footnotes, still need the whole document. The preview also follows sooner after a pause (about 0.4 s instead of 1.2 s at 1 MB). Applies to the package's `MarkdownPreview` too.
 - Fixed: when another device saved a document while this one was syncing it, both versions were kept but the conflict was not announced, and the other version arrived only with the next sync.
 - Fixed: dropping an outline section could do nothing when the page was busy.

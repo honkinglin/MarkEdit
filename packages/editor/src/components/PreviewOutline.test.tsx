@@ -138,3 +138,30 @@ it('renumbers footnotes in every part of a long document', async () => {
     await act(async () => root.unmount());
   }
 });
+
+it('reports the line and wanted state of a ticked task, only when asked to', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const toggle = vi.fn();
+  const value = '---\ntitle: x\n---\n\n- [ ] one\n  - [x] two\n\n    more';
+  const boxes = () => [...host.querySelectorAll<HTMLInputElement>('input')];
+  try {
+    await act(async () => root.render(<MarkdownPreview value={value} />));
+    expect(boxes().map((box) => box.disabled)).toEqual([true, true]);
+    await act(async () =>
+      root.render(<MarkdownPreview value={value} onToggleTask={(...task) => toggle(...task)} />),
+    );
+    await act(async () => boxes()[0].click());
+    await act(async () => boxes()[1].click());
+    expect(toggle.mock.calls).toEqual([
+      [5, true],
+      [6, false],
+    ]);
+    // The value did not change, so neither did the boxes.
+    expect(boxes().map((box) => box.checked)).toEqual([false, true]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

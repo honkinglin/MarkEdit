@@ -52,7 +52,13 @@ interface PartProps {
 
 const none: never[] = [];
 
-function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): Components {
+type ToggleTask = NonNullable<MarkdownPreviewProps['onToggleTask']>;
+
+function previewComponents(
+  locale: EditorLocale,
+  resolveImage?: ResolveImage,
+  toggleTask?: ToggleTask,
+): Components {
   const messages = messagesFor(locale);
   return {
     a({ node: _node, href, onClick, ...props }) {
@@ -83,7 +89,17 @@ function previewComponents(locale: EditorLocale, resolveImage?: ResolveImage): C
       // Task list checkboxes have no label of their own; the item text follows them.
       if (props.type === 'checkbox')
         return (
-          <input {...props} aria-label={props.checked ? messages.taskDone : messages.taskOpen} />
+          <input
+            {...props}
+            aria-label={props.checked ? messages.taskDone : messages.taskOpen}
+            {...(toggleTask && {
+              disabled: false,
+              onChange: ({ currentTarget }) => {
+                const item = currentTarget.closest<HTMLElement>('li[data-source-line]');
+                if (item) toggleTask(Number(item.dataset.sourceLine), currentTarget.checked);
+              },
+            })}
+          />
         );
       return <input {...props} />;
     },
@@ -192,13 +208,28 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   headingPrefix,
   onHeadings,
   resolveImage,
+  onToggleTask,
 }: MarkdownPreviewProps) {
   const messages = messagesFor(locale);
   const article = useRef<HTMLElement>(null);
   const reported = useRef<{ value: string; prefix: string } | null>(null);
   const id = useId();
   const prefix = headingPrefix ?? `markedit-${id}-`;
-  const components = useMemo(() => previewComponents(locale, resolveImage), [locale, resolveImage]);
+  // Called through a ref, so an inline callback does not render the document again.
+  const toggleTask = useRef(onToggleTask);
+  useEffect(() => {
+    toggleTask.current = onToggleTask;
+  });
+  const canToggle = !!onToggleTask;
+  const components = useMemo(
+    () =>
+      previewComponents(
+        locale,
+        resolveImage,
+        canToggle ? (line, checked) => toggleTask.current?.(line, checked) : undefined,
+      ),
+    [locale, resolveImage, canToggle],
+  );
   const { frontMatter, body } = useMemo(() => splitFrontMatter(value), [value]);
   const split = useMemo(() => splitMarkdown(body), [body]);
   // Parsed parts by source. A long render that is interrupted finds its work here.

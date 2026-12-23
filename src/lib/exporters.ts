@@ -20,6 +20,12 @@ export async function cleanPreview(article: HTMLElement): Promise<HTMLElement> {
     .forEach((node) => node.remove());
   clone.querySelectorAll('.katex-mathml').forEach((node) => node.replaceWith(...node.childNodes));
   clone.querySelectorAll('annotation').forEach((node) => node.remove());
+  // The attribute shows how a task was first rendered, not its present state.
+  clone.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((box) => {
+    box.toggleAttribute('checked', box.checked);
+    box.setAttribute('disabled', '');
+    box.removeAttribute('aria-label');
+  });
   // Links between documents only work inside the app; keep their text.
   clone.querySelectorAll('a[href^="#/"]').forEach((link) => link.replaceWith(...link.childNodes));
   // GitHub-style anchors (#my-heading) point at the heading's own id in the export.
@@ -101,9 +107,9 @@ math[display='block'] { margin: 0.6em 0; }
 .front-matter > div { display: contents; } .front-matter dt { color: #626964; } .front-matter dd { margin: 0; }
 .footnotes { margin-top: 2.5em; border-top: 1px solid #e6e9e3; font-size: 0.9em; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.hljs-keyword, .hljs-selector-tag, .hljs-literal { color: #8054a3; }
-.hljs-string, .hljs-regexp, .hljs-attr { color: #2c7250; }
-.hljs-title, .hljs-function, .hljs-built_in { color: #286d9c; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-meta, .hljs-section, .hljs-deletion { color: #8054a3; }
+.hljs-string, .hljs-regexp, .hljs-attr, .hljs-addition, .hljs-selector-class, .hljs-selector-id { color: #2c7250; }
+.hljs-title, .hljs-function, .hljs-built_in, .hljs-type, .hljs-name, .hljs-attribute, .hljs-variable { color: #286d9c; }
 .hljs-number, .hljs-symbol { color: #b26432; }
 .hljs-comment, .hljs-quote { color: #828b80; font-style: italic; }
 @media print {
@@ -209,9 +215,18 @@ const INLINE_STYLES: [string, string][] = [
   ['th', 'background:#f6f7f4;font-weight:600'],
   ['img', 'max-width:100%;height:auto'],
   ['hr', 'border:0;border-top:1px solid #e6e9e3;margin:2em 0'],
-  ['.hljs-keyword, .hljs-selector-tag, .hljs-literal', 'color:#8054a3'],
-  ['.hljs-string, .hljs-regexp, .hljs-attr', 'color:#2c7250'],
-  ['.hljs-title, .hljs-function, .hljs-built_in', 'color:#286d9c'],
+  [
+    '.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-meta, .hljs-section, .hljs-deletion',
+    'color:#8054a3',
+  ],
+  [
+    '.hljs-string, .hljs-regexp, .hljs-attr, .hljs-addition, .hljs-selector-class, .hljs-selector-id',
+    'color:#2c7250',
+  ],
+  [
+    '.hljs-title, .hljs-function, .hljs-built_in, .hljs-type, .hljs-name, .hljs-attribute, .hljs-variable',
+    'color:#286d9c',
+  ],
   ['.hljs-number, .hljs-symbol', 'color:#b26432'],
   ['.hljs-comment, .hljs-quote', 'color:#828b80;font-style:italic'],
 ];
