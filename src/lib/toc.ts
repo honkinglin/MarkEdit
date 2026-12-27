@@ -2,7 +2,7 @@ import { getHeadings } from './headings';
 import { splitFrontMatter } from '../../packages/editor/src/lib/frontMatter';
 
 /** Characters that would end or break a link label. */
-const escapeLabel = (text: string) => text.replace(/[\\[\]`*_<]/g, '\\$&');
+export const escapeLabel = (text: string) => text.replace(/[\\[\]`*_<]/g, '\\$&');
 
 /**
  * A nested list linking to the document's headings with GitHub-style anchors,

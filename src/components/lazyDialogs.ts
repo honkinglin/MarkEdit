@@ -29,6 +29,9 @@ export function preloadCommandMenu() {
 export const FolderDialog = lazy(() =>
   import('./FolderDialog').then((module) => ({ default: module.FolderDialog })),
 );
+export const RenameHeadingDialog = lazy(() =>
+  import('./RenameHeadingDialog').then((module) => ({ default: module.RenameHeadingDialog })),
+);
 export const GraphDialog = lazy(() =>
   import('./GraphDialog').then((module) => ({ default: module.GraphDialog })),
 );

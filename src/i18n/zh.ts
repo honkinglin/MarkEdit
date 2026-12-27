@@ -241,6 +241,20 @@ export const zh = {
   importUnreadable: '无法读取文件，请重新选择。',
   newFromTemplate: '从模板新建',
   moveSectionHint: '拖动可移动这一节，也可以按 Alt 加上下方向键。',
+  renameHeadingHint: '按 F2 可重命名。',
+  renameHeadingCommand: '重命名标题…',
+  renameHeadingNamed: (name: string) => `重命名“${name}”`,
+  renameHeadingTitle: '重命名标题',
+  headingText: '标题',
+  headingLinks: (links: number, documents: number) =>
+    links
+      ? `将更新 ${documents.toLocaleString('zh-CN')} 篇文档中的 ${links.toLocaleString('zh-CN')} 处链接。`
+      : '没有链接指向这个标题。',
+  headingRejected: '改成这样后就不再是同级标题了，请换个写法。',
+  headingRenamed: (count: number) =>
+    count ? `标题已重命名，更新了 ${count.toLocaleString('zh-CN')} 处链接。` : '标题已重命名。',
+  headingNotRenamable: '这个标题跨了多行，请直接在正文里修改。',
+  noHeadingAtCursor: '请先把光标放在要重命名的标题或它的内容里。',
   moveSectionUp: (name: string) => `上移“${name}”`,
   moveSectionDown: (name: string) => `下移“${name}”`,
   sectionMovedUp: (name: string) => `已上移“${name}”`,

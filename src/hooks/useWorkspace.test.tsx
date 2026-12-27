@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useWorkspace } from './useWorkspace';
 import { DocumentRepository, exportBackup, openRepository } from '../lib/documents';
+import { renameLinks } from '../lib/docLinks';
 import { DRAFT_KEY } from '../lib/draft';
 
 let api: ReturnType<typeof useWorkspace>;
@@ -394,7 +395,7 @@ describe('organizing documents', () => {
     let count: number | null = null;
     await act(async () => {
       api.edit({ content: 'Self: [[roadmap]]' });
-      count = await api.relink('Roadmap.md', 'Plan.md');
+      count = await api.relink((doc) => renameLinks(doc.content, 'Roadmap.md', 'Plan.md'));
     });
     expect(count).toBe(2);
     expect(api.active!.content).toBe('Self: [[Plan]]');

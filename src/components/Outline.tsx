@@ -1,7 +1,7 @@
 import { messages } from '../i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { DragEvent as ReactDragEvent } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pencil } from 'lucide-react';
 import type { Heading } from '../lib/headings';
 import { siblingTarget } from '../lib/sections';
 
@@ -10,12 +10,17 @@ export function Outline({
   activeId,
   onJump,
   onMove,
+  onRename,
+  renamed,
 }: {
   headings: Heading[];
   activeId: string | null;
   onJump: (heading: Heading) => void;
   /** Moves section `from` before heading `to` (or to the end); resolves to the moved heading's new index. */
   onMove?: (from: number, to: number) => Promise<number | null>;
+  onRename?: (index: number) => void;
+  /** The heading just renamed from here; focus returns to it. */
+  renamed?: { index: number; text: string } | null;
 }) {
   const list = useRef<HTMLDivElement>(null);
   const hintId = useId();
@@ -34,13 +39,16 @@ export function Outline({
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [activeId]);
   useEffect(() => {
+    if (renamed) refocus.current = renamed;
+  }, [renamed]);
+  useEffect(() => {
     const pending = refocus.current;
     if (!pending || headings[pending.index]?.text !== pending.text) return;
     refocus.current = null;
     list.current
       ?.querySelectorAll<HTMLElement>('.outline-jump')
       [pending.index]?.focus({ preventScroll: false });
-  }, [headings]);
+  }, [headings, renamed]);
 
   function drag(index: number | null) {
     dragged.current = index;
@@ -76,7 +84,7 @@ export function Outline({
       </div>
       {onMove && headings.length > 1 && (
         <p id={hintId} className="sr-only">
-          {messages.moveSectionHint}
+          {messages.moveSectionHint} {onRename && messages.renameHeadingHint}
         </p>
       )}
       <div
@@ -137,6 +145,11 @@ export function Outline({
                 onDragEnd={() => drag(null)}
                 onClick={() => onJump(heading)}
                 onKeyDown={(event) => {
+                  if (event.key === 'F2' && onRename) {
+                    event.preventDefault();
+                    onRename(index);
+                    return;
+                  }
                   if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown'))
                     return;
                   event.preventDefault();
@@ -148,6 +161,15 @@ export function Outline({
               </button>
               {onMove && (
                 <span className="outline-move">
+                  {onRename && (
+                    <button
+                      tabIndex={-1}
+                      aria-label={messages.renameHeadingNamed(heading.text)}
+                      onClick={() => onRename(index)}
+                    >
+                      <Pencil size={12} />
+                    </button>
+                  )}
                   <button
                     tabIndex={-1}
                     aria-label={messages.moveSectionUp(heading.text)}

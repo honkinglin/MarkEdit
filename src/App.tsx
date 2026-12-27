@@ -78,6 +78,7 @@ import { useScrollSync } from './hooks/useScrollSync';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { routeDocumentId, routeHeading, useDocumentRoute } from './hooks/useDocumentRoute';
+import type { HeadingRename } from './components/RenameHeadingDialog';
 import type { ImportSource } from './lib/importNotes';
 import { useLocalFiles } from './hooks/useLocalFiles';
 import { useFileDrop } from './hooks/useFileDrop';
@@ -90,6 +91,7 @@ import {
   TemplateDialog,
   ImportDialog,
   FindReplaceDialog,
+  RenameHeadingDialog,
   PresentationView,
   Outline,
   SharedView,
@@ -267,6 +269,11 @@ export default function App() {
   const [activeHeading, setActiveHeading] = useState<string | null>(null);
   /** A heading to show once its document is open and the preview has caught up. */
   const [headingRequest, setHeadingRequest] = useState<{ id: string; heading: string } | null>(
+    null,
+  );
+  const [headingRename, setHeadingRename] = useState<HeadingRename | null>(null);
+  const headingRenameMounted = useOpened(headingRename !== null);
+  const [renamedHeading, setRenamedHeading] = useState<{ index: number; text: string } | null>(
     null,
   );
   // After an outline jump, the scrolling it causes should not move the highlight.
@@ -681,7 +688,7 @@ export default function App() {
     if (!relinkOffer) return;
     const { from, to } = relinkOffer;
     setRelinkOffer(null);
-    const count = await workspace.relink(from, to);
+    const count = await workspace.relink((doc) => renameLinks(doc.content, from, to));
     if (count !== null) notify(messages.linksUpdated(count));
   }
   function create(folder?: string) {
@@ -995,6 +1002,60 @@ export default function App() {
     );
     return index < 0 ? null : index;
   }
+  const libraryNow = () => {
+    const open = workspace.peek();
+    return documents.map((doc) => (doc.id === open?.id ? open : doc));
+  };
+  /** Asks for a heading's new text: one from the outline, or the one the cursor is under. */
+  async function askHeadingName(from?: number) {
+    const [{ headingSource, headingLinks }, { sectionHeadings }] = await Promise.all([
+      import('./lib/headingRename'),
+      import('./lib/sectionMove'),
+    ]);
+    const doc = workspace.peek();
+    if (!doc || (from !== undefined && outline.content !== doc.content)) return;
+    const found = sectionHeadings(doc.content);
+    let index = from ?? -1;
+    if (from === undefined) {
+      const state = view === 'preview' ? undefined : editorView.current?.state;
+      const line = state
+        ? state.doc.lineAt(state.selection.main.head).number
+        : (headings.find((heading) => heading.id === activeHeading)?.line ?? 0);
+      index = found.filter((heading) => heading.line <= line).length - 1;
+    }
+    const heading = found[index];
+    if (!heading) {
+      notify(messages.noHeadingAtCursor);
+      return;
+    }
+    const text = headingSource(doc.content, heading.line);
+    if (text === null) {
+      notify(messages.headingNotRenamable);
+      return;
+    }
+    setHeadingRename({
+      index,
+      line: heading.line,
+      text,
+      ...headingLinks(libraryNow(), doc.id, index),
+      fromOutline: from !== undefined,
+    });
+  }
+  async function renameHeadingTo(request: HeadingRename, text: string) {
+    const { headingSource, renameHeading } = await import('./lib/headingRename');
+    const doc = workspace.peek();
+    if (!doc) return false;
+    // Another tab or a sync may have changed the document under the dialog.
+    if (headingSource(doc.content, request.line) !== request.text) return false;
+    const renamed = renameHeading(libraryNow(), doc.id, request.index, text);
+    if (!renamed) return false;
+    setHeadingRename(null);
+    const count = await workspace.relink(renamed.update);
+    if (count === null) return true;
+    if (request.fromOutline) setRenamedHeading({ index: request.index, text: renamed.heading });
+    notify(messages.headingRenamed(count));
+    return true;
+  }
   async function updateToc() {
     const { updateTableOfContents } = await import('./lib/toc');
     const doc = workspace.peek();
@@ -1101,6 +1162,11 @@ export default function App() {
       disabled: !active,
     },
     { label: messages.presentCommand, run: () => setPresenting(true), disabled: !active },
+    {
+      label: messages.renameHeadingCommand,
+      run: () => void askHeadingName(),
+      disabled: !active || busy,
+    },
     { label: messages.updateTocCommand, run: () => void updateToc(), disabled: !active || busy },
     {
       label: messages.findInAllDocumentsCommand,
@@ -1684,6 +1750,8 @@ export default function App() {
                         activeId={activeHeading}
                         onJump={jump}
                         onMove={moveOutlineSection}
+                        onRename={(index) => void askHeadingName(index)}
+                        renamed={renamedHeading}
                       />
                     </Suspense>
                   ) : (
@@ -1837,6 +1905,15 @@ export default function App() {
               notify(messages.compareChangeApplied);
             }}
             onClose={() => setCompare(null)}
+          />
+        </Suspense>
+      )}
+      {headingRenameMounted && (
+        <Suspense fallback={null}>
+          <RenameHeadingDialog
+            request={headingRename}
+            onRename={renameHeadingTo}
+            onClose={() => setHeadingRename(null)}
           />
         </Suspense>
       )}

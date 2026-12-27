@@ -1,4 +1,3 @@
-import { renameLinks } from '../lib/docLinks';
 import { replaceMatches } from '../lib/findReplace';
 import type { LocalChange, SyncDocument } from '../lib/sync/engine';
 import { messages } from '../i18n';
@@ -401,15 +400,15 @@ export function useWorkspace(initialId: string | null = null) {
           if (id === current.current?.id) select(next);
         }
       }),
-    /** After a rename: points [[links]] to `from` at `to` in every document; resolves to the count. */
-    relink: async (from: string, to: string) => {
+    /** Updates links in every document, given the new text and how many changed; resolves to the count. */
+    relink: async (update: (doc: DocumentRecord) => { text: string; count: number }) => {
       let count = 0;
       const ok = await action(async (repo) => {
         for (const stored of await repo.list()) {
           if (stored.deletedAt !== null) continue;
           const doc = stored.id === current.current?.id ? current.current : stored;
-          const renamed = renameLinks(doc.content, from, to);
-          if (renamed.count === 0) continue;
+          const renamed = update(doc);
+          if (renamed.text === doc.content) continue;
           count += renamed.count;
           const saved = await repo.save({ ...doc, content: renamed.text });
           if (saved.id === current.current?.id) select(saved);

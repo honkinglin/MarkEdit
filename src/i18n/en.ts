@@ -262,6 +262,22 @@ export const en = {
   importUnreadable: 'Could not read the files. Please choose them again.',
   newFromTemplate: 'New from template',
   moveSectionHint: 'Drag to move this section, or press Alt with the up or down arrow.',
+  renameHeadingHint: 'Press F2 to rename it.',
+  renameHeadingCommand: 'Rename heading…',
+  renameHeadingNamed: (name: string) => `Rename “${name}”`,
+  renameHeadingTitle: 'Rename heading',
+  headingText: 'Heading',
+  headingLinks: (links: number, documents: number) =>
+    links
+      ? `${links.toLocaleString('en')} ${links === 1 ? 'link' : 'links'} in ${documents.toLocaleString('en')} ${documents === 1 ? 'document' : 'documents'} will be updated.`
+      : 'No links point to this heading.',
+  headingRejected: 'That text would not stay a heading of the same level. Try other wording.',
+  headingRenamed: (count: number) =>
+    count
+      ? `Heading renamed, ${count.toLocaleString('en')} ${count === 1 ? 'link' : 'links'} updated.`
+      : 'Heading renamed.',
+  headingNotRenamable: 'This heading spans several lines. Edit it in the text instead.',
+  noHeadingAtCursor: 'Put the cursor in the section whose heading you want to rename.',
   moveSectionUp: (name: string) => `Move “${name}” up`,
   moveSectionDown: (name: string) => `Move “${name}” down`,
   sectionMovedUp: (name: string) => `Moved “${name}” up`,

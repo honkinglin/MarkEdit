@@ -25,7 +25,8 @@ export const linkName = (name: string) =>
     .toLocaleLowerCase();
 const displayName = (name: string) => name.trim().replace(/\.(md|markdown)$/i, '');
 
-function index(documents: readonly Linkable[]) {
+/** Document ids by link name; the first of equal names wins. */
+export function indexDocuments(documents: readonly Linkable[]) {
   const byName = new Map<string, string>();
   for (const doc of documents)
     if (doc.deletedAt === null && !byName.has(linkName(doc.name)))
@@ -45,7 +46,8 @@ function readings(target: string) {
   }
   return found;
 }
-function resolve(byName: ReadonlyMap<string, string>, target: string) {
+/** The document a link's target names, with the name and heading as written, or null. */
+export function resolve(byName: ReadonlyMap<string, string>, target: string) {
   for (const { name, heading } of readings(target)) {
     const id = byName.get(linkName(name));
     if (id) return { id, name, heading };
@@ -61,12 +63,8 @@ type LinkReplacer = (
   bar: string,
 ) => string;
 
-/**
- * Applies `replace` to every [[link]] outside code and math (`$[[a]]$` is a matrix).
- * `[[1]](url)`, `![[image]]`, and `\[[text]]` are not links. Line count is kept.
- */
-function mapLinks(markdown: string, replace: LinkReplacer) {
-  if (!markdown.includes('[[')) return markdown;
+/** Applies `replace` to the parts of each line outside code and math. */
+export function mapProse(markdown: string, replace: (part: string) => string) {
   let fence: string | null = null;
   return markdown
     .split('\n')
@@ -77,28 +75,29 @@ function mapLinks(markdown: string, replace: LinkReplacer) {
         else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
         return line;
       }
-      if (fence !== null || !line.includes('[[')) return line;
+      if (fence !== null || !line.includes('[')) return line;
       // Leave inline code and math spans alone.
       return line
         .split(/(`+[^`]*?`+|\$+[^$]+\$+)/)
-        .map((part, position) =>
-          position % 2
-            ? part
-            : part.replace(LINK, (match, target: string, label: string | undefined, at: number) => {
-                if (part[at + match.length] === '(' || /[!\\]/.test(part[at - 1] ?? ''))
-                  return match;
-                const escaped = label !== undefined && target.endsWith('\\');
-                return replace(
-                  match,
-                  escaped ? target.slice(0, -1) : target,
-                  label,
-                  escaped ? '\\|' : '|',
-                );
-              }),
-        )
+        .map((part, position) => (position % 2 ? part : replace(part)))
         .join('');
     })
     .join('\n');
+}
+
+/**
+ * Applies `replace` to every [[link]] outside code and math (`$[[a]]$` is a matrix).
+ * `[[1]](url)`, `![[image]]`, and `\[[text]]` are not links. Line count is kept.
+ */
+export function mapLinks(markdown: string, replace: LinkReplacer) {
+  if (!markdown.includes('[[')) return markdown;
+  return mapProse(markdown, (part) =>
+    part.replace(LINK, (match, target: string, label: string | undefined, at: number) => {
+      if (part[at + match.length] === '(' || /[!\\]/.test(part[at - 1] ?? '')) return match;
+      const escaped = label !== undefined && target.endsWith('\\');
+      return replace(match, escaped ? target.slice(0, -1) : target, label, escaped ? '\\|' : '|');
+    }),
+  );
 }
 
 const NEW_DOCUMENT = '#/new/';
@@ -134,7 +133,7 @@ export function linkDocuments(
   const { frontMatter, body } = splitFrontMatter(markdown);
   // The body starts with one blank line for each front matter line.
   const text = frontMatter ? body.slice(frontMatter.endLine) : markdown;
-  const byName = index(documents);
+  const byName = indexDocuments(documents);
   const linked = mapLinks(text, (match, target, label) => {
     const show = (text: string) => (label ?? text).trim().replace(/([[\]\\])/g, '\\$1');
     if (target.trim().startsWith('#')) {
@@ -255,7 +254,7 @@ export function documentLinkCompletions(documents: () => readonly Linkable[]) {
     const open = documents().filter((doc) => doc.deletedAt === null);
     const hash = written.indexOf('#');
     if (hash >= 0) {
-      const byName = index(open);
+      const byName = indexDocuments(open);
       // The name may contain # itself, so look for the longest one that exists.
       for (let at = written.lastIndexOf('#'); at >= hash; at = written.lastIndexOf('#', at - 1)) {
         const id = at ? byName.get(linkName(written.slice(0, at))) : undefined;
