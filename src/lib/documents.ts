@@ -30,7 +30,7 @@ export interface DocumentRecord {
   sync?: SyncLink;
 }
 export type DocumentMeta = Pick<DocumentRecord, 'tags' | 'pinned' | 'folder'>;
-export type DocumentInput = Pick<DocumentRecord, 'name' | 'content' | 'folder'>;
+export type DocumentInput = Pick<DocumentRecord, 'name' | 'content' | 'folder' | 'tags'>;
 export class ConflictError extends Error {
   constructor() {
     super(messages.documentConflict);
@@ -38,12 +38,13 @@ export class ConflictError extends Error {
 }
 export const ENGLISH_WELCOME_MIGRATION_KEY = 'english-welcome-v1';
 
-export function newDocument({ folder, ...input }: DocumentInput): DocumentRecord {
+export function newDocument({ folder, tags, ...input }: DocumentInput): DocumentRecord {
   const now = Date.now();
   const path = normalizeFolder(folder);
   return {
     ...input,
     ...(path && { folder: path }),
+    ...(tags?.length && { tags: normalizeTags(tags) }),
     id: crypto.randomUUID(),
     createdAt: now,
     updatedAt: now,

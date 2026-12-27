@@ -145,7 +145,7 @@ export const zh = {
     `已跳过 ${count} 个文件：只能打开 1 MB 以内的 Markdown 或文本文件。`,
   linkedToFile: (name: string) => `已关联 ${name}，按 ⌘/Ctrl S 时会同时写入该文件。`,
   fileHasUnsavedChanges: (name: string) => `${name} 落后于当前文档，按 ⌘/Ctrl S 写入。`,
-  dropToOpen: '松开即可打开 Markdown 文件',
+  dropToOpen: '松开即可打开 Markdown 文件、文件夹或 .zip',
   storageAndBackup: '存储与备份',
   closeStorageDialog: '关闭存储与备份',
   storageNote:
@@ -208,6 +208,36 @@ export const zh = {
   replaceAllCount: (count: number) => `全部替换（${count} 处）`,
   replacedInDocuments: (matches: number, documents: number) =>
     `已在 ${documents} 篇文档中替换 ${matches} 处`,
+  importNotes: '导入笔记',
+  importNotesCommand: '导入文件夹或 .zip…',
+  importIntro:
+    '导入整个文件夹或 .zip 里的 Markdown 文件，例如 Obsidian 仓库、Notion 导出或 MarkEdit 导出。文件夹、图片和笔记之间的链接都会保留。',
+  importChooseFolder: '选择文件夹…',
+  importChooseArchive: '选择 .zip…',
+  importReading: '正在读取文件…',
+  importStoring: (current: number, total: number) => `正在保存图片 ${current} / ${total}…`,
+  importCreating: '正在创建文档…',
+  importFound: (documents: number, folders: number, images: number) =>
+    [
+      `${documents} 篇文档`,
+      ...(folders ? [`${folders} 个文件夹`] : []),
+      ...(images ? [`${images} 张图片`] : []),
+    ].join(' · '),
+  importMissingImages: (count: number) =>
+    `${count} 处图片引用没有可用的文件（文件不存在，或不是 30 MB 以内的 PNG、JPEG、GIF、WebP），将保持原样。`,
+  importSkipped: (count: number, names: string) =>
+    `将跳过 ${count} 篇超过 1 MB 或无法读取的笔记：${names}`,
+  importIgnored: (count: number) => `另有 ${count} 个其他文件不会导入。`,
+  importIntoFolder: '导入到文件夹',
+  importTopLevel: '顶层',
+  importCopies: '笔记会作为新文档添加，不会改动已有内容。',
+  importDocuments: (count: number) => `导入 ${count} 篇文档`,
+  importDone: (count: number) => `已导入 ${count} 篇文档`,
+  importFailedImages: (count: number) => `${count} 张图片未能保存，笔记中保留了原来的引用。`,
+  importEmpty: '没有找到 Markdown 或文本文件。',
+  importTooMany: '超过 1,000 篇文档，请按子文件夹分批导入。',
+  importBadArchive: '无法打开这个 .zip，文件可能已损坏或格式不受支持。',
+  importUnreadable: '无法读取文件，请重新选择。',
   newFromTemplate: '从模板新建',
   moveSectionHint: '拖动可移动这一节，也可以按 Alt 加上下方向键。',
   moveSectionUp: (name: string) => `上移“${name}”`,

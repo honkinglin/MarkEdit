@@ -155,7 +155,7 @@ export const en = {
   linkedToFile: (name: string) => `Linked to ${name}. ⌘/Ctrl S also writes the file.`,
   fileHasUnsavedChanges: (name: string) =>
     `${name} is behind this document. Press ⌘/Ctrl S to write it.`,
-  dropToOpen: 'Drop Markdown files to open them',
+  dropToOpen: 'Drop Markdown files, a folder, or a .zip',
   storageAndBackup: 'Storage and backup',
   closeStorageDialog: 'Close storage and backup',
   storageNote:
@@ -224,6 +224,41 @@ export const en = {
   replaceAllCount: (count: number) => `Replace all ${count.toLocaleString('en')}`,
   replacedInDocuments: (matches: number, documents: number) =>
     `Replaced ${matches.toLocaleString('en')} ${matches === 1 ? 'match' : 'matches'} in ${documents.toLocaleString('en')} ${documents === 1 ? 'document' : 'documents'}`,
+  importNotes: 'Import notes',
+  importNotesCommand: 'Import folder or .zip…',
+  importIntro:
+    'Bring in a folder or .zip of Markdown files, such as an Obsidian vault, a Notion export, or a MarkEdit export. Folders, images, and links between notes are kept.',
+  importChooseFolder: 'Choose a folder…',
+  importChooseArchive: 'Choose a .zip…',
+  importReading: 'Reading files…',
+  importStoring: (current: number, total: number) => `Storing image ${current} of ${total}…`,
+  importCreating: 'Creating documents…',
+  importFound: (documents: number, folders: number, images: number) =>
+    [
+      `${documents.toLocaleString('en')} ${documents === 1 ? 'document' : 'documents'}`,
+      ...(folders ? [`${folders} ${folders === 1 ? 'folder' : 'folders'}`] : []),
+      ...(images ? [`${images} ${images === 1 ? 'image' : 'images'}`] : []),
+    ].join(' · '),
+  importMissingImages: (count: number) =>
+    `${count === 1 ? '1 image reference has' : `${count} image references have`} no usable file (missing, or not PNG, JPEG, GIF, or WebP up to 30 MB) and will be left as written.`,
+  importSkipped: (count: number, names: string) =>
+    `${count === 1 ? '1 note' : `${count} notes`} over 1 MB or unreadable will be skipped: ${names}`,
+  importIgnored: (count: number) =>
+    `${count === 1 ? '1 other file' : `${count} other files`} will not be imported.`,
+  importIntoFolder: 'Import into folder',
+  importTopLevel: 'Top level',
+  importCopies: 'Notes are added as new documents. Nothing you already have is changed.',
+  importDocuments: (count: number) =>
+    count === 1 ? 'Import 1 document' : `Import ${count.toLocaleString('en')} documents`,
+  importDone: (count: number) =>
+    count === 1 ? 'Imported 1 document' : `Imported ${count.toLocaleString('en')} documents`,
+  importFailedImages: (count: number) =>
+    `${count === 1 ? '1 image' : `${count} images`} could not be stored. The notes keep the original references.`,
+  importEmpty: 'No Markdown or text files were found there.',
+  importTooMany: 'That is more than 1,000 documents. Import it in parts, one subfolder at a time.',
+  importBadArchive:
+    'Could not open the .zip. It may be damaged or in a format that is not supported.',
+  importUnreadable: 'Could not read the files. Please choose them again.',
   newFromTemplate: 'New from template',
   moveSectionHint: 'Drag to move this section, or press Alt with the up or down arrow.',
   moveSectionUp: (name: string) => `Move “${name}” up`,

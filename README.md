@@ -46,6 +46,8 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 
 **Works offline and installs as an app.** After the first visit, a service worker keeps the app shell available offline, and supporting browsers offer _Install app_ from the More menu. New versions are announced in the app and applied when you choose to reload. External images in your documents still send requests to their image hosts.
 
+**Bring your notes with you.** More menu → **Import folder or .zip…** (or drop either on the page) brings in an Obsidian vault, a Notion export, a MarkEdit export, or any folder of Markdown files. Folders are kept, the images the notes use are stored, front matter tags become tags, and links between notes become `[[links]]`, including `![[image]]` embeds and `[[Note#Heading]]` (which opens the note, not the heading). You see what was found and choose the destination first; existing documents are never changed. Up to 1,000 notes at a time. Exporting several documents as a .zip keeps their folders too.
+
 ### Organize your library
 
 - **Find and replace.** ⌘/Ctrl F opens a find bar at the top of the editor with a match count and toggles for case, whole word, and regular expressions; ⌥⌘/Ctrl Alt F also shows the replace field. ⌘/Ctrl Shift F (or More menu → Find and replace in all documents) searches every document, lists matching lines (click one to open it there), and replaces everywhere at once; each changed document keeps its previous text in Version history.

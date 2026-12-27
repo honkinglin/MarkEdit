@@ -2473,6 +2473,60 @@ body.resizing .pane-splitter {
   align-items: center;
   gap: 6px;
 }
+.import-dialog form {
+  display: grid;
+  gap: 12px;
+}
+.import-dialog .storage-note {
+  margin: 0;
+}
+.import-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.import-choices button {
+  display: flex;
+  flex: 1 1 180px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.import-error {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.import-progress,
+.import-found {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.import-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.import-folder {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.import-folder input {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+}
 .template-dialog {
   width: min(860px, calc(100vw - 28px));
 }

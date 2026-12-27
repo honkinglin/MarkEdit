@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MARKDOWN_FILE } from '../lib/localFiles';
+import type { ImportSource } from '../lib/importNotes';
 import type { FileEntry } from './useLocalFiles';
 
 type HandleItem = DataTransferItem & {
@@ -14,14 +15,20 @@ const onlyImages = (event: DragEvent) => {
 };
 
 /**
- * Opens Markdown files dropped anywhere on the page. Image drops on the editor
+ * Opens Markdown files dropped anywhere on the page; a folder or .zip is imported. Image drops on the editor
  * still reach CodeMirror, which stores them as local images. Elsewhere, file
  * drops are swallowed so the browser does not navigate away to the file.
  */
-export function useFileDrop(onFiles: (entries: FileEntry[]) => void, enabled = true) {
+export function useFileDrop(
+  onFiles: (entries: FileEntry[]) => void,
+  onImport: (source: ImportSource) => void,
+  enabled = true,
+) {
   const [dragging, setDragging] = useState(false);
   const callback = useRef(onFiles);
   callback.current = onFiles;
+  const importer = useRef(onImport);
+  importer.current = onImport;
 
   useEffect(() => {
     if (!enabled) return;
@@ -51,6 +58,17 @@ export function useFileDrop(onFiles: (entries: FileEntry[]) => void, enabled = t
       if (!carriesFiles(event) || !event.dataTransfer) return;
       reset();
       const files = Array.from(event.dataTransfer.files);
+      // Entries, like handles, are only available while the event is dispatched.
+      const entries = Array.from(event.dataTransfer.items)
+        .map((item) => (item.kind === 'file' ? item.webkitGetAsEntry?.() : null))
+        .filter((entry): entry is FileSystemEntry => !!entry);
+      const folder = entries.some((entry) => entry.isDirectory);
+      if (folder || (files.length > 0 && files.every((file) => /\.zip$/i.test(file.name)))) {
+        event.preventDefault();
+        event.stopPropagation();
+        importer.current(folder ? entries : files);
+        return;
+      }
       const markdown = files.filter((file) => MARKDOWN_FILE.test(file.name));
       if (markdown.length === 0) {
         // Images dropped on the editor are handled there; anything else is ignored.

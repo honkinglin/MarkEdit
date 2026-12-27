@@ -2,6 +2,8 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Import a folder or .zip of notes (More menu, command menu, empty library, or drag and drop): Obsidian vaults, Notion exports, and MarkEdit exports keep their folders, images, front matter tags, and links between notes. What was found is shown before anything is added, and existing documents are not changed. Loaded only when used.
+- Exporting selected documents as a .zip keeps their folders.
 - Task list checkboxes in the preview can be clicked; the source is updated and undo works. The package's `MarkdownPreview` gains `onToggleTask`.
 - Syntax highlighting for 25 more languages, among them Go, Java, Rust, C, C++, C#, Kotlin, Swift, PHP, Ruby, YAML, TOML, Dockerfile, and diff, each loaded when first used.
 - Fixed: HTML exports and rich-text copies could show a task's earlier state after it was edited.

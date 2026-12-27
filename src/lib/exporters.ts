@@ -1,5 +1,6 @@
 import { assetDataUrl, assetPaths, getAsset, isAssetPath } from './assets';
 import { createZip } from './zip';
+import { relativeAssets } from './assets';
 import DOMPurify from 'dompurify';
 
 const escapeHtml = (text: string) =>
@@ -271,9 +272,11 @@ export async function copyHtml(html: string, text: string) {
   if (!copied) throw new Error('Copy failed');
 }
 
-/** A zip with the Markdown file and an `assets/` folder, matching the paths in the Markdown. */
-/** Zips Markdown files with the local images they use; repeated names get a number. */
-export async function markdownArchive(files: { name: string; content: string }[]) {
+/**
+ * Zips Markdown files, in their folders, with the local images they use in `assets/`.
+ * Image paths are written relative to each file; repeated names get a number.
+ */
+export async function markdownArchive(files: { name: string; content: string; folder?: string }[]) {
   const encoder = new TextEncoder();
   const used = new Set<string>();
   const unique = (name: string) => {
@@ -287,7 +290,13 @@ export async function markdownArchive(files: { name: string; content: string }[]
   const paths = assetPaths(...files.map((file) => file.content));
   const assets = await Promise.all(paths.map(getAsset));
   const zip = createZip([
-    ...files.map((file) => ({ name: unique(file.name), data: encoder.encode(file.content) })),
+    ...files.map(({ name, content, folder }) => {
+      const up = folder ? '../'.repeat(folder.split('/').length) : '';
+      return {
+        name: unique(folder ? `${folder}/${name}` : name),
+        data: encoder.encode(up ? relativeAssets(content, up) : content),
+      };
+    }),
     ...assets.flatMap((asset) =>
       asset ? [{ name: asset.path, data: new Uint8Array(asset.data) }] : [],
     ),

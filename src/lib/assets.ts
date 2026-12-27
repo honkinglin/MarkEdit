@@ -30,6 +30,10 @@ export function assetPaths(...sources: string[]) {
   return [...new Set(sources.flatMap((source) => source.match(ASSET_REFERENCE) ?? []))];
 }
 
+/** Points references at the assets folder `prefix` away, for files stored in subfolders. */
+export const relativeAssets = (source: string, prefix: string) =>
+  source.replace(ASSET_REFERENCE, (path) => prefix + path);
+
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);

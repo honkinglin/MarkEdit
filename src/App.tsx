@@ -39,6 +39,7 @@ import {
   X,
   Waypoints,
   LayoutTemplate,
+  FolderInput,
   TextSearch,
   Presentation,
 } from 'lucide-react';
@@ -70,6 +71,7 @@ import { useScrollSync } from './hooks/useScrollSync';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { routeDocumentId, useDocumentRoute } from './hooks/useDocumentRoute';
+import type { ImportSource } from './lib/importNotes';
 import { useLocalFiles } from './hooks/useLocalFiles';
 import { useFileDrop } from './hooks/useFileDrop';
 import {
@@ -79,6 +81,7 @@ import {
   TextSettingsDialog,
   GraphDialog,
   TemplateDialog,
+  ImportDialog,
   FindReplaceDialog,
   PresentationView,
   Outline,
@@ -101,6 +104,7 @@ import {
 import type { BackupState } from './lib/storage';
 import { markdownFilename } from './lib/draft';
 import { exportBackup, parseBackup, parseBackupImages } from './lib/documents';
+import type { DocumentInput } from './lib/documents';
 import {
   LARGE_IMAGE_BYTES,
   MAX_SHRINKABLE_BYTES,
@@ -182,6 +186,9 @@ export default function App() {
   const mapMounted = useOpened(mapOpen);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const templatesMounted = useOpened(templatesOpen);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importSource, setImportSource] = useState<ImportSource | null>(null);
+  const importMounted = useOpened(importOpen);
   const [findAllOpen, setFindAllOpen] = useState(false);
   const findAllMounted = useOpened(findAllOpen);
   const [presenting, setPresenting] = useState(false);
@@ -343,25 +350,30 @@ export default function App() {
     committedPreview.current = preview;
   }, [preview]);
   const notify = useCallback((text: string) => setNotice({ text, key: Date.now() }), []);
-  const addImage = useCallback(
-    async (file: File) => {
-      if (!shrinkImages || file.size <= LARGE_IMAGE_BYTES) return saveImage(file);
+  /** Stores an image, made smaller first when it is large and the setting is on. */
+  const storeImage = useCallback(
+    async (file: Blob) => {
+      if (!shrinkImages || file.size <= LARGE_IMAGE_BYTES) {
+        if (file.size > MAX_STORED_IMAGE_BYTES) throw new Error(messages.imageStillTooLarge);
+        return { path: await saveImage(file), size: file.size };
+      }
       const smaller = await import('./lib/imageShrink').then(
         ({ shrinkImage }) => shrinkImage(file),
         () => file,
       );
       if (smaller.size > MAX_STORED_IMAGE_BYTES) throw new Error(messages.imageStillTooLarge);
-      const path = await saveImage(smaller);
-      if (smaller !== file)
-        notify(
-          messages.imageShrunk(
-            formatBytes(file.size, language),
-            formatBytes(smaller.size, language),
-          ),
-        );
+      return { path: await saveImage(smaller), size: smaller.size };
+    },
+    [shrinkImages],
+  );
+  const addImage = useCallback(
+    async (file: File) => {
+      const { path, size } = await storeImage(file);
+      if (size !== file.size)
+        notify(messages.imageShrunk(formatBytes(file.size, language), formatBytes(size, language)));
       return path;
     },
-    [shrinkImages, language, notify],
+    [storeImage, language, notify],
   );
   // Changes whenever a document is saved, created, trashed, or restored.
   const changeSignal = useMemo(
@@ -454,7 +466,11 @@ export default function App() {
       );
   }, [recovered, notify]);
   const files = useLocalFiles(workspace, notify);
-  const dragging = useFileDrop(files.openEntries, ready && incoming === null);
+  const importNotes = (source: ImportSource | null) => {
+    setImportSource(source);
+    setImportOpen(true);
+  };
+  const dragging = useFileDrop(files.openEntries, importNotes, ready && incoming === null);
 
   useEffect(() => {
     registerServiceWorker((activate) => setUpdate(() => activate));
@@ -664,6 +680,15 @@ export default function App() {
       messages.documentCreated,
     );
   }
+  async function importDocuments(inputs: DocumentInput[], failedImages: number) {
+    protectStorage();
+    const created = await workspace.createMany(inputs);
+    if (!created) return false;
+    if (narrow) setSidebar(false);
+    notify(messages.importDone(created.length));
+    if (failedImages) workspace.setError(messages.importFailedImages(failedImages));
+    return true;
+  }
   function createFromTemplate(name: string, content: string) {
     protectStorage();
     setTemplatesOpen(false);
@@ -781,7 +806,11 @@ export default function App() {
         await (
           await loadExporters()
         ).markdownArchive(
-          chosen.map((doc) => ({ name: markdownFilename(doc.name), content: doc.content })),
+          chosen.map((doc) => ({
+            name: markdownFilename(doc.name),
+            content: doc.content,
+            folder: doc.folder,
+          })),
         ),
       );
       return messages.documentsExported(chosen.length);
@@ -1048,6 +1077,11 @@ export default function App() {
       disabled: !active || busy,
     },
     { label: messages.openMarkdownFiles, run: openFiles, disabled: !ready || busy },
+    {
+      label: messages.importNotesCommand,
+      run: () => importNotes(null),
+      disabled: !ready || busy,
+    },
     ...(files.supported
       ? [{ label: messages.saveToFile, run: saveToFile, disabled: !active || busy }]
       : []),
@@ -1183,6 +1217,12 @@ export default function App() {
       icon: ArrowUpFromLine,
       disabled: !ready || busy,
       run: openFiles,
+    },
+    {
+      label: messages.importNotesCommand,
+      icon: FolderInput,
+      disabled: !ready || busy,
+      run: () => importNotes(null),
     },
     ...(files.supported
       ? ([
@@ -1661,6 +1701,14 @@ export default function App() {
                 <LayoutTemplate size={16} />
                 {messages.startFromTemplate}
               </button>
+              <button
+                className="text-button"
+                disabled={!ready || busy}
+                onClick={() => importNotes(null)}
+              >
+                <FolderInput size={16} />
+                {messages.importNotesCommand}
+              </button>
             </div>
           </div>
         )}
@@ -1784,6 +1832,21 @@ export default function App() {
             locale={language}
             onCreate={createFromTemplate}
             onClose={() => setTemplatesOpen(false)}
+          />
+        </Suspense>
+      )}
+      {importMounted && (
+        <Suspense fallback={null}>
+          <ImportDialog
+            open={importOpen}
+            source={importSource}
+            locale={language}
+            existing={() =>
+              documents.filter((doc) => doc.deletedAt === null).map((doc) => doc.name)
+            }
+            storeImage={(image) => storeImage(image).then(({ path }) => path)}
+            onImport={importDocuments}
+            onClose={() => setImportOpen(false)}
           />
         </Suspense>
       )}
