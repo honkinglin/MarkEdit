@@ -59,10 +59,11 @@ async function syncNow(page: Page) {
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('combobox', { name: 'Search commands and documents' });
   await search.fill('Sync with Dropbox now');
-  // Unavailable while an automatic pass is running.
-  await expect(page.getByRole('option', { name: /Sync with Dropbox now/ })).toBeEnabled();
-  await search.press('Enter');
-  await expect(search).toBeHidden();
+  // Unavailable while an automatic pass is running, and one may start at any moment.
+  await expect(async () => {
+    if (await search.isVisible()) await search.press('Enter');
+    await expect(search).toBeHidden({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
 }
 
 async function connect(page: Page, checkAccessibility = false) {

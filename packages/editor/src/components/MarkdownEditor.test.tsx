@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { act, createRef } from 'react';
+import { act, createRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorView } from '@codemirror/view';
 import { StateField } from '@codemirror/state';
+import { EditorInput } from './EditorInput';
 import { MarkdownEditor } from './MarkdownEditor';
 import type { MarkdownEditorHandle } from '../types';
 let root: ReturnType<typeof createRoot>;
@@ -193,5 +194,26 @@ describe('公共 React 编辑器契约', () => {
     );
     expect(submit).not.toHaveBeenCalled();
     expect(view().state.doc.toString()).toContain('| Heading 1 |');
+  });
+  it('繁忙时渲染落后于输入，停顿后不会写回较早的文本', async () => {
+    function Host() {
+      const [value, setValue] = useState('');
+      return <EditorInput value={value} onChange={setValue} dark={false} ref={createRef()} />;
+    }
+    // Outside act, effects run when React gets to them, as in a busy browser.
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
+    root.render(<Host />);
+    await vi.waitFor(() => expect(host.querySelector('.cm-editor')).not.toBeNull());
+    const type = (text: string) =>
+      view().dispatch({ changes: { from: view().state.doc.length, insert: text } });
+    // Vary the gap, so some input lands between a render and its passive effects.
+    for (const [index, letter] of [...'abcdefghijklmnopqrstuvwxyz'].entries()) {
+      type(letter);
+      if (index % 3 === 0) await new Promise((resolve) => setImmediate(resolve));
+      else if (index % 3 === 1) await Promise.resolve();
+      else await new Promise((resolve) => setTimeout(resolve));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(view().state.doc.toString()).toBe('abcdefghijklmnopqrstuvwxyz');
   });
 });

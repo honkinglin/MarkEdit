@@ -1,9 +1,17 @@
 import { messagesFor } from '../i18n';
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Ref } from 'react';
 import type { EditorLocale } from '../i18n';
 import CodeMirror, { ExternalChange } from '@uiw/react-codemirror';
-import { EditorState, Prec, type Extension } from '@codemirror/state';
+import { Annotation, EditorState, Prec, type Extension } from '@codemirror/state';
 import type { ToolbarItem } from '../types';
 import { markdownLanguage, markdownKeymap, pasteURLAsLink } from '@codemirror/lang-markdown';
 import { EditorView, keymap } from '@codemirror/view';
@@ -31,6 +39,16 @@ import { applyFormat, orderedListFormat, prefixFormat } from '../lib/formatting'
 import type { Format } from '../lib/formatting';
 import type { UploadImage } from '../lib/insertions';
 
+/** Marks text set by the host through `value`. */
+const hostChange = Annotation.define<boolean>();
+/**
+ * The CodeMirror wrapper also applies `value`, but in a later effect: when typing came
+ * first, it keeps the older text and puts it back after a pause, undoing the last
+ * letters. `reconcile` keeps the text in step instead, so the wrapper's changes are dropped.
+ */
+const ownValueSync = EditorState.transactionFilter.of((transaction) =>
+  transaction.annotation(ExternalChange) && !transaction.annotation(hostChange) ? [] : transaction,
+);
 const noExtensions: Extension[] = [];
 const isApple = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 /** Formats a CodeMirror key such as `Mod-Shift-x` for tooltips. */
@@ -211,6 +229,7 @@ export function EditorInput({
 
   const extensions = useMemo(
     () => [
+      ownValueSync,
       ...extraExtensions,
       EditorState.phrases.of(messages.codeMirrorPhrases),
       findAndReplace(),
@@ -324,6 +343,16 @@ export function EditorInput({
       uploads.current.delete(bookmark);
     }
   }
+  const reconcile = useCallback((text: string) => {
+    const editor = view.current;
+    if (editor && editor.state.doc.toString() !== text)
+      editor.dispatch({
+        changes: { from: 0, to: editor.state.doc.length, insert: text },
+        annotations: [ExternalChange.of(true), hostChange.of(true)],
+      });
+  }, []);
+  // In the same step as the render, before more typing can arrive.
+  useLayoutEffect(() => reconcile(value), [value, reconcile]);
   useImperativeHandle(
     ref,
     () => ({
@@ -339,14 +368,7 @@ export function EditorInput({
       insertText(text) {
         insert(text);
       },
-      reconcile(text) {
-        const editor = view.current;
-        if (editor && editor.state.doc.toString() !== text)
-          editor.dispatch({
-            changes: { from: 0, to: editor.state.doc.length, insert: text },
-            annotations: ExternalChange.of(true),
-          });
-      },
+      reconcile,
       jumpToLine(line) {
         if (!Number.isFinite(line)) return;
         const editor = view.current;
@@ -374,7 +396,7 @@ export function EditorInput({
         editor.scrollDOM.scrollTop = block.top + (bounded - Math.floor(bounded)) * block.height;
       },
     }),
-    [disabled, value],
+    [disabled, value, reconcile],
   );
   function insert(text: string, block = false, selection?: { anchor: number; head: number }) {
     const editor = view.current;

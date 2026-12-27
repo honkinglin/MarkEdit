@@ -5,6 +5,7 @@ import remarkParse from 'remark-parse';
 import { remarkGfmParse, remarkMathParse } from './parsePlugins';
 import { visit } from 'unist-util-visit';
 import { toString } from 'mdast-util-to-string';
+import { githubSlug } from './slug';
 
 export interface Heading {
   id: string;
@@ -15,13 +16,7 @@ export interface Heading {
   slug: string;
 }
 
-/** GitHub's heading anchor: lower case, punctuation removed, each space a hyphen. */
-export function githubSlug(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
-    .replace(/ /g, '-');
-}
+export { githubSlug };
 
 export interface HeadingAnchor {
   id: string;
