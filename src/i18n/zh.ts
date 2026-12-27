@@ -126,6 +126,7 @@ export const zh = {
   syncNowCommand: '立即与 Dropbox 同步',
   later: '稍后',
   reloadToUpdate: '重新加载',
+  headingNotFound: (heading: string) => `这篇文档里没有标题“${heading}”。`,
   documentNotFound: '该文档已不可用。它可能已被删除，或者链接来自另一个浏览器。',
   commands: '命令',
   recentDocuments: '最近的文档',

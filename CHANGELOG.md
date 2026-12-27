@@ -2,6 +2,8 @@
 
 ## Unreleased — Workspace UI, local images, and exports
 
+- Fixed: letters typed while the page was busy could disappear after a short pause. Applies to the package's `MarkdownEditor` too.
+- Links to headings: `[[Name#Heading]]` opens a document at that heading and `[[#Heading]]` points within the same one, with headings offered after `#`. They count as backlinks, appear on the document map, and follow renames of the document. The address keeps the heading, so reload and Back return to it. Labels in tables (`[[Name\|label]]`) work too.
 - Import a folder or .zip of notes (More menu, command menu, empty library, or drag and drop): Obsidian vaults, Notion exports, and MarkEdit exports keep their folders, images, front matter tags, and links between notes. What was found is shown before anything is added, and existing documents are not changed. Loaded only when used.
 - Exporting selected documents as a .zip keeps their folders.
 - Task list checkboxes in the preview can be clicked; the source is updated and undo works. The package's `MarkdownPreview` gains `onToggleTask`.

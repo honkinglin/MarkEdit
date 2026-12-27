@@ -53,7 +53,14 @@ import type { EditorView } from '@codemirror/view';
 import { editTable, tableEdits, writingExtensions } from './lib/editorExtensions';
 import type { CursorInfo } from './lib/editorExtensions';
 import { readGoals, writeGoals } from './lib/writingStats';
-import { linkName, linkDocuments, linksTo, newDocumentName, renameLinks } from './lib/docLinks';
+import {
+  findHeading,
+  linkName,
+  linkDocuments,
+  linksTo,
+  newDocumentName,
+  renameLinks,
+} from './lib/docLinks';
 import { HistoryPanel } from './components/HistoryPanel';
 import type { IncomingShare } from './components/SharedView';
 import { decodeShare, shareData } from './lib/share';
@@ -70,7 +77,7 @@ import { useSync } from './hooks/useSync';
 import { useScrollSync } from './hooks/useScrollSync';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useMediaQuery } from './hooks/useMediaQuery';
-import { routeDocumentId, useDocumentRoute } from './hooks/useDocumentRoute';
+import { routeDocumentId, routeHeading, useDocumentRoute } from './hooks/useDocumentRoute';
 import type { ImportSource } from './lib/importNotes';
 import { useLocalFiles } from './hooks/useLocalFiles';
 import { useFileDrop } from './hooks/useFileDrop';
@@ -258,6 +265,10 @@ export default function App() {
   const headingList = useRef(headings);
   headingList.current = headings;
   const [activeHeading, setActiveHeading] = useState<string | null>(null);
+  /** A heading to show once its document is open and the preview has caught up. */
+  const [headingRequest, setHeadingRequest] = useState<{ id: string; heading: string } | null>(
+    null,
+  );
   // After an outline jump, the scrolling it causes should not move the highlight.
   const headingJump = useRef(0);
   const editorScroll = useCallback(
@@ -514,6 +525,7 @@ export default function App() {
     paused: incoming !== null,
     defaultTitle,
     onNavigate: workspace.switchDocument,
+    onHeading: (id, heading) => setHeadingRequest({ id, heading }),
     onMissing: () => notify(messages.documentNotFound),
   });
   // Once per session, quietly delete stored images that no document or snapshot uses.
@@ -696,8 +708,14 @@ export default function App() {
     void run(workspace.create({ name, content }), messages.documentCreated);
   }
   /** Clicking a [[link]] to a document that does not exist yet creates it. */
-  function followNewLink(event: ReactMouseEvent<HTMLElement>) {
+  function followLink(event: ReactMouseEvent<HTMLElement>) {
     const link = (event.target as HTMLElement).closest('a');
+    // Following the same heading link again does not change the address.
+    if (active && link?.hash === window.location.hash && routeDocumentId() === active.id) {
+      const heading = routeHeading();
+      if (heading) setHeadingRequest({ id: active.id, heading });
+      return;
+    }
     const name = newDocumentName(link?.getAttribute('href'));
     if (!name) return;
     event.preventDefault();
@@ -940,6 +958,26 @@ export default function App() {
     const target = previewContainer.current?.querySelector<HTMLElement>(`[id="${heading.id}"]`);
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
+  const outlineCurrent = !!active && outline.content === active.content;
+  useEffect(() => {
+    if (!headingRequest || !active) return;
+    if (headingRequest.id !== active.id) {
+      setHeadingRequest(null);
+      return;
+    }
+    if (!outlineCurrent) return;
+    setHeadingRequest(null);
+    const { heading } = headingRequest;
+    const target = findHeading(outline.headings, heading);
+    if (target) {
+      if (view === 'preview') jump(target);
+      else whenEditorReady(() => jump(target));
+    }
+    // Obsidian's links to single blocks (`#^id`) open the document.
+    else if (!heading.startsWith('^')) notify(messages.headingNotFound(heading));
+    // Only a request or a document that has caught up should jump.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [headingRequest, active?.id, outlineCurrent]);
   /** Moves an outline section; resolves to its new index in the outline, or null. */
   async function moveOutlineSection(from: number, to: number) {
     const expected = headings[from]?.line;
@@ -1617,7 +1655,7 @@ export default function App() {
                     className="preview-scroll"
                     ref={previewContainer}
                     onScroll={previewScroll}
-                    onClick={followNewLink}
+                    onClick={followLink}
                     onDoubleClick={revealSource}
                   >
                     <DeferredPreview

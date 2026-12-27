@@ -1,11 +1,19 @@
 import { useEffect, useRef } from 'react';
 import type { DocumentRecord } from '../lib/documents';
 
-const ROUTE = /^#\/doc\/([A-Za-z0-9-]{1,64})$/;
+const ROUTE = /^#\/doc\/([A-Za-z0-9-]{1,64})(?:\/(.+))?$/;
 export const documentHash = (id: string) => `#/doc/${id}`;
 /** The document id in the address bar, if the fragment is a document route. */
 export function routeDocumentId(hash = window.location.hash) {
   return hash.match(ROUTE)?.[1] ?? null;
+}
+/** The heading after the document id, as in `#/doc/<id>/Next%20steps`. */
+export function routeHeading(hash = window.location.hash) {
+  try {
+    return decodeURIComponent(hash.match(ROUTE)?.[2] ?? '') || null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -20,6 +28,7 @@ export function useDocumentRoute({
   paused,
   defaultTitle,
   onNavigate,
+  onHeading,
   onMissing,
 }: {
   active: DocumentRecord | null;
@@ -29,11 +38,13 @@ export function useDocumentRoute({
   paused: boolean;
   defaultTitle: string;
   onNavigate: (id: string) => Promise<boolean>;
+  /** The address names a heading of the open document. */
+  onHeading: (id: string, heading: string) => void;
   onMissing: () => void;
 }) {
   const initialized = useRef(false);
-  const latest = useRef({ active, documents, onNavigate, onMissing, paused });
-  latest.current = { active, documents, onNavigate, onMissing, paused };
+  const latest = useRef({ active, documents, onNavigate, onHeading, onMissing, paused });
+  latest.current = { active, documents, onNavigate, onHeading, onMissing, paused };
   const activeId = active?.id ?? null;
 
   useEffect(() => {
@@ -48,7 +59,11 @@ export function useDocumentRoute({
       if (routed) history.replaceState(null, '', base);
       return;
     }
-    if (routed === activeId) return;
+    if (routed === activeId) {
+      const heading = first && routeHeading();
+      if (heading) latest.current.onHeading(activeId, heading);
+      return;
+    }
     // Another document in the address bar means the user moved on: keep Back working.
     if (!first && routed) history.pushState(null, '', base + documentHash(activeId));
     else history.replaceState(null, '', base + documentHash(activeId));
@@ -58,10 +73,15 @@ export function useDocumentRoute({
     // Back/Forward fires popstate and hashchange together: follow each target once.
     let target: string | null = null;
     const follow = () => {
-      const { active, documents, onNavigate, onMissing, paused } = latest.current;
+      const { active, documents, onNavigate, onHeading, onMissing, paused } = latest.current;
       if (paused) return;
       const id = routeDocumentId();
-      if (!id || id === active?.id || id === target) return;
+      if (!id || id === target) return;
+      const heading = routeHeading();
+      if (id === active?.id) {
+        if (heading) onHeading(id, heading);
+        return;
+      }
       const repair = () =>
         active &&
         history.replaceState(
@@ -79,6 +99,7 @@ export function useDocumentRoute({
         target = null;
         // Repair only if the address bar still points at the target we failed to open.
         if (!switched && routeDocumentId() === id) repair();
+        if (switched && heading) onHeading(id, heading);
       });
     };
     window.addEventListener('popstate', follow);

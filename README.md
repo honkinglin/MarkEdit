@@ -46,7 +46,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 
 **Works offline and installs as an app.** After the first visit, a service worker keeps the app shell available offline, and supporting browsers offer _Install app_ from the More menu. New versions are announced in the app and applied when you choose to reload. External images in your documents still send requests to their image hosts.
 
-**Bring your notes with you.** More menu → **Import folder or .zip…** (or drop either on the page) brings in an Obsidian vault, a Notion export, a MarkEdit export, or any folder of Markdown files. Folders are kept, the images the notes use are stored, front matter tags become tags, and links between notes become `[[links]]`, including `![[image]]` embeds and `[[Note#Heading]]` (which opens the note, not the heading). You see what was found and choose the destination first; existing documents are never changed. Up to 1,000 notes at a time. Exporting several documents as a .zip keeps their folders too.
+**Bring your notes with you.** More menu → **Import folder or .zip…** (or drop either on the page) brings in an Obsidian vault, a Notion export, a MarkEdit export, or any folder of Markdown files. Folders are kept, the images the notes use are stored, front matter tags become tags, and links between notes become `[[links]]`, including `![[image]]` embeds and links to headings. You see what was found and choose the destination first; existing documents are never changed. Up to 1,000 notes at a time. Exporting several documents as a .zip keeps their folders too.
 
 ### Organize your library
 
@@ -60,7 +60,7 @@ In Chrome and Edge, files opened with **Open Markdown files…** (or dropped ont
 - **Sort** by recently edited, name, or recently created; the choice is remembered.
 - **Bulk actions.** Select several documents to tag, pin, export as a .zip, or move to the trash at once.
 - **Compare versions.** In Version history, compare any version with the current text line by line and take back individual changes, or restore the whole version. A document's ⋯ menu compares it with the open document, for example to merge two copies.
-- **Link documents.** Type `[[` for a list of document names; `[[Name]]` or `[[Name|label]]` becomes a link in the preview that opens that document. A link to a name that does not exist yet has a dashed underline; click it to create that document. The status bar lists documents that link to the open one, and renaming a document offers to update links to it.
+- **Link documents.** Type `[[` for a list of document names; `[[Name]]` or `[[Name|label]]` becomes a link in the preview that opens that document. Type `#` after the name to choose one of its headings: `[[Name#Heading]]` opens the document there, and `[[#Heading]]` points within the same document. A link to a name that does not exist yet has a dashed underline; click it to create that document. The status bar lists documents that link to the open one, and renaming a document offers to update links to it.
 
 ### Writing aids
 

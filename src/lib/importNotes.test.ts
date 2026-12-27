@@ -145,7 +145,7 @@ describe('importing notes', () => {
     const { text } = await importAll({
       'a.md': [
         '[the plan](Work/Plan.md#goals), [Plan](Work/Plan.md), [site](https://x.com/Plan.md)',
-        '[[Work/Plan]] [[Plan#Goals]] [[Plan#Goals|goals]] [[Plan]] [[Missing/Thing]] `[[Work/Plan]]`',
+        '[[Work/Plan]] [[Work/Plan#Goals]] [[Work/Plan#Goals|goals]] [[Plan]] [[Missing/Thing]] `[[Work/Plan]]`',
         '',
         '| a | b |',
         '| - | - |',
@@ -154,12 +154,12 @@ describe('importing notes', () => {
       'Work/Plan.md': '[up](../a.md)',
     });
     expect(text['a.md'].split('\n')).toEqual([
-      '[[Plan|the plan]], [[Plan]], [site](https://x.com/Plan.md)',
-      '[[Plan]] [[Plan|Plan#Goals]] [[Plan|goals]] [[Plan]] [[Missing/Thing]] `[[Work/Plan]]`',
+      '[[Plan#goals|the plan]], [[Plan]], [site](https://x.com/Plan.md)',
+      '[[Plan]] [[Plan#Goals]] [[Plan#Goals|goals]] [[Plan]] [[Missing/Thing]] `[[Work/Plan]]`',
       '',
       '| a | b |',
       '| - | - |',
-      '| [[Plan]] | [the plan](Work/Plan.md) |',
+      '| [[Plan]] | [[Plan\\|the plan]] |',
     ]);
     expect(text['Plan.md']).toBe('[[a|up]]');
   });

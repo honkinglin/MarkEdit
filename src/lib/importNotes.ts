@@ -284,13 +284,16 @@ function planEdits({ file, note }: NoteFile, lookup: Lookup) {
       if (linked && lookup.linkable(linked) && first !== undefined && last !== undefined) {
         const label = text.slice(first, last);
         const name = title(linked);
-        if (label === name) {
+        const fragment = decodeUrl(/#(.+)$/.exec(node.url)?.[1] ?? '');
+        const heading = fragment && !/[[\]|\n\\]/.test(fragment) ? `#${fragment}` : '';
+        if (label === name && !heading) {
           note.edits.push({ from, to, text: `[[${name}]]` });
           return;
         }
-        // A bar would end the table cell.
-        if (!inTable && !/[[\]|\n\\]/.test(label)) {
-          note.edits.push({ from, to, text: `[[${name}|${label}]]` });
+        if (!/[[\]|\n\\]/.test(label)) {
+          // A plain bar would end the table cell.
+          const bar = inTable ? '\\|' : '|';
+          note.edits.push({ from, to, text: `[[${name}${heading}${bar}${label}]]` });
           return;
         }
       }
@@ -308,17 +311,18 @@ function planEdits({ file, note }: NoteFile, lookup: Lookup) {
           addImage(at, at + whole.length, target, (path) => `![${alt}](${path})`);
           continue;
         }
-        // [[Folder/Note]] and [[Note#Heading]] name the note differently than here.
-        const [name, heading] = target.split('#', 2);
-        if (!name || (!name.includes('/') && heading === undefined)) continue;
+        // [[Folder/Note]] names the note with its folder; here the name is enough.
+        const hash = target.indexOf('#');
+        const name = hash < 0 ? target : target.slice(0, hash);
+        const heading = hash < 0 ? '' : target.slice(hash);
+        if (!name.includes('/')) continue;
         const linked = findNote(name);
         if (!linked) continue;
-        const shown = label ?? (heading === undefined || inTable ? undefined : target);
-        const suffix = shown === undefined ? '' : `${bar ?? '|'}${shown}`;
+        const suffix = label === undefined ? '' : `${bar}${label}`;
         note.edits.push({
           from: at,
           to: at + whole.length,
-          text: `[[${title(linked)}${suffix}]]`,
+          text: `[[${title(linked)}${heading}${suffix}]]`,
         });
       }
       return;

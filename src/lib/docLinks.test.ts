@@ -13,6 +13,8 @@ import { writingExtensions } from './editorExtensions';
 import type { Completion } from '@codemirror/autocomplete';
 import {
   documentLinkCompletions,
+  findHeading,
+  headingNames,
   linkDocuments,
   linksTo,
   newDocumentName,
@@ -20,7 +22,7 @@ import {
 } from './docLinks';
 
 const docs = [
-  { id: 'a1', name: 'Roadmap.md', deletedAt: null },
+  { id: 'a1', name: 'Roadmap.md', deletedAt: null, content: '# Goals\n## Next steps' },
   { id: 'b2', name: 'Meeting notes.md', deletedAt: null },
   { id: 'c3', name: 'Old.md', deletedAt: 5 },
 ];
@@ -39,6 +41,55 @@ describe('linkDocuments', () => {
       '[[Nope]] [[Old]] `[[Roadmap]]`\n```\n[[Roadmap]]\n```\n[Roadmap](#/doc/a1)',
     );
     expect(linked.split('\n')).toHaveLength(source.split('\n').length);
+  });
+});
+
+describe('links to headings', () => {
+  const library = [...docs, { id: 'd4', name: 'C# tips.md', deletedAt: null }];
+  const link = (source: string) => linkDocuments(source, library, (name) => `New ${name}`);
+
+  it('point at the heading, in another document or this one', () => {
+    expect(link('[[Roadmap#Next steps (v2)]] [[roadmap.md#Goals|goals]]')).toBe(
+      '[Roadmap › Next steps (v2)](#/doc/a1/Next%20steps%20%28v2%29) [goals](#/doc/a1/Goals)',
+    );
+    expect(link('[[#Next steps!]] and [[#Goals|above]]')).toBe(
+      '[Next steps!](#next-steps) and [above](#goals)',
+    );
+  });
+  it('prefer a document whose name contains #', () => {
+    expect(link('[[C# tips]] [[C# tips#Async]]')).toBe(
+      '[C# tips](#/doc/d4) [C# tips › Async](#/doc/d4/Async)',
+    );
+    expect(newDocumentName(/\((\S+)/.exec(link('[[F# notes]]'))![1])).toBe('F# notes');
+    expect(newDocumentName(/\((\S+)/.exec(link('[[Ideas#Later]]'))![1])).toBe('Ideas');
+  });
+  it('take labels in tables, where the bar is escaped', () => {
+    expect(link('| [[Roadmap\\|plan]] |')).toBe('| [plan](#/doc/a1) |');
+    expect(renameLinks('| [[Roadmap#A\\|plan]] |', 'Roadmap.md', 'Plan.md').text).toBe(
+      '| [[Plan#A\\|plan]] |',
+    );
+  });
+  it('count as links to the document and survive renaming', () => {
+    expect(linksTo('[[Roadmap#Goals]]', 'Roadmap.md')).toBe(true);
+    expect(linksTo('[[#Roadmap]]', 'Roadmap.md')).toBe(false);
+    expect(renameLinks('[[roadmap#Goals]] [[#Goals]]', 'Roadmap.md', 'Plan.md')).toEqual({
+      text: '[[Plan#Goals]] [[#Goals]]',
+      count: 1,
+    });
+  });
+  it('find headings by text or anchor, and the last of nested ones', () => {
+    const headings = [{ slug: 'goals' }, { slug: 'next-steps' }];
+    expect(findHeading(headings, 'Next steps')?.slug).toBe('next-steps');
+    expect(findHeading(headings, 'next-steps')?.slug).toBe('next-steps');
+    expect(findHeading(headings, 'Goals#Next steps')?.slug).toBe('next-steps');
+    expect(findHeading(headings, 'Gone')).toBeUndefined();
+  });
+  it('lists heading names without formatting, code, or front matter', () => {
+    expect(
+      headingNames(
+        '---\na: 1\n# no\n---\n# **Big** `idea` ##\n```sh\n# comment\n```\n## See [docs](x)\n#tag\n# Big idea',
+      ),
+    ).toEqual(['Big idea', 'See docs']);
   });
 });
 
@@ -134,6 +185,17 @@ describe('documentLinkCompletions', () => {
     startCompletion(view);
     await expect.poll(() => completionStatus(view.state)).toBe('active');
     expect(currentCompletions(view.state)[0].label).toBe('Roadmap');
+  });
+
+  it('offers headings after #, of that document or this one', () => {
+    const other = complete('See [[roadmap#ne|');
+    expect(other.result?.options.map((option) => option.label)).toEqual(['Goals', 'Next steps']);
+    apply(other.view, other.result!.options[1], other.result!.from);
+    expect(other.view.state.doc.toString()).toBe('See [[roadmap#Next steps]]');
+    const own = complete('# Intro\n\n[[#|]]');
+    expect(own.result?.options.map((option) => option.label)).toEqual(['Intro']);
+    // Not a known name: keep offering documents.
+    expect(complete('[[C#|').result?.options).toHaveLength(2);
   });
 
   it('stays quiet outside a link', () => {

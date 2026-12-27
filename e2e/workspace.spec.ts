@@ -702,6 +702,56 @@ test('[[links]] complete document names and open the linked document', async ({
   await expect(page).toHaveURL(roadmap);
 });
 
+test('[[links#headings]] complete headings and open the document there', async ({
+  page,
+  isMobile,
+}) => {
+  await ready(page);
+  const name = page.getByRole('textbox', { name: 'Document name' });
+  const source = page.getByRole('textbox', { name: 'Markdown source' });
+  const filler = 'A paragraph.\n\n'.repeat(60);
+  await page.locator('input[type="file"][accept*=".md"]').setInputFiles([
+    { name: 'Start.md', mimeType: 'text/markdown', buffer: Buffer.from('See ') },
+    {
+      name: 'Roadmap.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from(`# Roadmap\n\n[[#Later on]]\n\n${filler}## Later on\n\n${filler}`),
+    },
+  ]);
+  await expect(name).toHaveValue('Start.md');
+  await source.click();
+  await source.press('ControlOrMeta+End');
+  await source.pressSequentially('[[Roadmap#la');
+  await page.getByRole('option', { name: 'Later on' }).click();
+  await source.pressSequentially(' and [[Roadmap#Gone]]');
+  await expect(source).toContainText('See [[Roadmap#Later on]] and [[Roadmap#Gone]]');
+
+  await showView(page, 'Preview', isMobile);
+  const preview = page.locator('.markdown-body');
+  const heading = preview.getByRole('heading', { name: 'Later on' });
+  await preview.getByRole('link', { name: 'Roadmap › Later on' }).click();
+  await expect(name).toHaveValue('Roadmap.md');
+  await expect(heading).toBeInViewport();
+  await expect(page).toHaveURL(/#\/doc\/[^/]+\/Later%20on$/);
+  if (!isMobile) await expect(source.getByText('## Later on')).toBeInViewport();
+
+  // The address keeps the heading: reload lands there, and so does a link within the document.
+  await page.reload();
+  // Phones start with the editor, which is at the heading too.
+  await expect(isMobile ? source.getByText('## Later on') : heading).toBeInViewport();
+  await showView(page, 'Preview', isMobile);
+  await page.locator('.preview-scroll').evaluate((element) => element.scrollTo(0, 0));
+  await expect(heading).not.toBeInViewport();
+  await preview.getByRole('link', { name: 'Later on' }).click();
+  await expect(heading).toBeInViewport();
+
+  await page.goBack();
+  await expect(name).toHaveValue('Start.md');
+  await preview.getByRole('link', { name: 'Roadmap › Gone' }).click();
+  await expect(name).toHaveValue('Roadmap.md');
+  await expect(page.getByText('There is no heading “Gone” in this document.')).toBeVisible();
+});
+
 test('clicking a [[link]] to a missing document creates it', async ({ page, isMobile }) => {
   await ready(page);
   const name = page.getByRole('textbox', { name: 'Document name' });

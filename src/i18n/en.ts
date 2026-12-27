@@ -132,6 +132,7 @@ export const en = {
   syncNowCommand: 'Sync with Dropbox now',
   later: 'Later',
   reloadToUpdate: 'Reload',
+  headingNotFound: (heading: string) => `There is no heading “${heading}” in this document.`,
   documentNotFound:
     'That document is no longer available. It may have been deleted, or the link came from another browser.',
   commands: 'Commands',
