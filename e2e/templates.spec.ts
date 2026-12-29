@@ -82,3 +82,45 @@ test('templates follow the interface language', async ({ page }) => {
   await dialog.getByRole('button', { name: '使用模板' }).click();
   await expect(page).toHaveTitle('项目计划.md · MarkEdit');
 });
+
+test('own templates come from the Templates folder and fill in placeholders', async ({
+  page,
+}, testInfo) => {
+  await ready(page);
+  await page.locator('input[type="file"][accept*=".md"]').setInputFiles({
+    name: 'Standup.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# {{title}}\n\nOn {{date}}, not {{other}}.\n'),
+  });
+  await expect(page).toHaveTitle('Standup.md · MarkEdit');
+  await command(page, 'Save a copy as template');
+  await expect(page.getByText('Saved as a template. You are editing the copy.')).toBeVisible();
+
+  await command(page, 'New from template');
+  const dialog = page.getByRole('dialog', { name: 'New from template' });
+  // The user's own come first.
+  await expect(dialog.getByRole('radio', { name: 'Standup' })).toBeChecked();
+  const name = dialog.getByRole('textbox', { name: 'Document name' });
+  await expect(name).toHaveValue('Standup');
+  await name.fill('Monday: team');
+  const preview = dialog.getByRole('region', { name: 'Preview of Standup' });
+  await expect(preview.getByRole('heading', { level: 1 })).toHaveText('Monday: team');
+  if (testInfo.project.name === 'chromium') {
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .include('.template-dialog')
+      .analyze();
+    expect(violations.map((violation) => violation.id)).toEqual([]);
+  }
+  // Another template suggests its own name.
+  await dialog.getByRole('radio', { name: 'README' }).check();
+  await expect(name).toHaveValue('README');
+  await dialog.getByRole('radio', { name: 'Standup' }).check();
+  await name.fill('Monday: team');
+  await name.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveTitle('Monday- team.md · MarkEdit');
+  const source = page.getByRole('textbox', { name: 'Markdown source' });
+  await expect(source).toContainText('# Monday: team');
+  await expect(source).toContainText(`On ${await today(page)}, not {{other}}.`);
+});

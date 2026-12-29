@@ -708,11 +708,25 @@ export default function App() {
     if (failedImages) workspace.setError(messages.importFailedImages(failedImages));
     return true;
   }
-  function createFromTemplate(name: string, content: string) {
+  function createFromTemplate(input: DocumentInput) {
     protectStorage();
     setTemplatesOpen(false);
     if (narrow) setSidebar(false);
-    void run(workspace.create({ name, content }), messages.documentCreated);
+    void run(
+      workspace.create({ ...input, name: markdownFilename(input.name) }),
+      messages.documentCreated,
+    );
+  }
+  async function saveAsTemplate() {
+    const { isTemplate } = await import('./lib/templates');
+    const doc = workspace.peek();
+    if (!doc) return;
+    protectStorage();
+    // Next to the templates there are, whichever language their folder is named in.
+    const existing = documents.find((other) => other.deletedAt === null && isTemplate(other));
+    const folder = existing?.folder?.split('/')[0] ?? messages.templates;
+    const { name, content, tags } = doc;
+    void run(workspace.create({ name, content, tags, folder }), messages.savedAsTemplate);
   }
   /** Clicking a [[link]] to a document that does not exist yet creates it. */
   function followLink(event: ReactMouseEvent<HTMLElement>) {
@@ -1150,6 +1164,11 @@ export default function App() {
       label: messages.newFromTemplateCommand,
       run: () => setTemplatesOpen(true),
       disabled: !ready || busy,
+    },
+    {
+      label: messages.saveAsTemplateCommand,
+      run: () => void saveAsTemplate(),
+      disabled: !active || busy,
     },
     {
       label: messages.findAndReplaceCommand,
@@ -1945,6 +1964,8 @@ export default function App() {
           <TemplateDialog
             open={templatesOpen}
             locale={language}
+            documents={documents.map((doc) => (doc.id === active?.id ? active : doc))}
+            resolveImage={resolveAsset}
             onCreate={createFromTemplate}
             onClose={() => setTemplatesOpen(false)}
           />

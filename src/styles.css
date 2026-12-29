@@ -2547,6 +2547,20 @@ body.resizing .pane-splitter {
   margin: 0;
   padding: 0;
   border: 0;
+  max-height: min(420px, 42dvh);
+  overflow: auto;
+}
+.template-group {
+  margin: 0;
+  padding: 8px 10px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.template-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 .template-choices label {
   display: flex;
@@ -2586,7 +2600,7 @@ body.resizing .pane-splitter {
   color: var(--muted);
 }
 .template-preview {
-  height: min(420px, 52dvh);
+  height: min(420px, 42dvh);
   overflow: auto;
   padding: 4px 18px;
   border: 1px solid var(--line);
@@ -2600,6 +2614,9 @@ body.resizing .pane-splitter {
 @media (max-width: 640px) {
   .template-layout {
     grid-template-columns: 1fr;
+  }
+  .template-choices {
+    max-height: 34dvh;
   }
   .template-choices label {
     padding: 6px 8px;

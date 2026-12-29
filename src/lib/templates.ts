@@ -1,4 +1,5 @@
 import type { Locale } from '../i18n';
+import { isWithin } from './folders';
 
 export interface Template {
   id: string;
@@ -421,4 +422,76 @@ draft: true
 
 export function templates(locale: Locale): Template[] {
   return locale === 'zh' ? zh : en;
+}
+
+/** Documents in a top-level folder with one of these names are the user's own templates. */
+const TEMPLATE_FOLDERS = ['Templates', '模板'];
+export const isTemplate = (doc: { folder?: string }) =>
+  TEMPLATE_FOLDERS.some((folder) => isWithin(doc.folder ?? '', folder));
+
+export interface OwnTemplate {
+  id: string;
+  /** The document's name, without the extension. */
+  title: string;
+  /** Its subfolder inside the templates folder, or ''. */
+  group: string;
+  content: string;
+  tags?: string[];
+}
+
+export function ownTemplates(
+  documents: readonly {
+    id: string;
+    name: string;
+    folder?: string;
+    content: string;
+    tags?: string[];
+    deletedAt: number | null;
+  }[],
+  locale?: string,
+): OwnTemplate[] {
+  return documents
+    .filter((doc) => doc.deletedAt === null && isTemplate(doc))
+    .map((doc) => ({
+      id: doc.id,
+      title: doc.name.replace(/\.(md|markdown)$/i, ''),
+      group: (doc.folder ?? '').split('/').slice(1).join('/'),
+      content: doc.content,
+      tags: doc.tags,
+    }))
+    .sort(
+      (a, b) =>
+        a.group.localeCompare(b.group, locale, { numeric: true }) ||
+        a.title.localeCompare(b.title, locale, { numeric: true }),
+    );
+}
+
+const DATE_PARTS = /YYYY|YY|MM|DD|HH|mm|ss/g;
+function formatDate(now: Date, format: string) {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const parts: Record<string, string> = {
+    YYYY: String(now.getFullYear()),
+    YY: pad(now.getFullYear() % 100),
+    MM: pad(now.getMonth() + 1),
+    DD: pad(now.getDate()),
+    HH: pad(now.getHours()),
+    mm: pad(now.getMinutes()),
+    ss: pad(now.getSeconds()),
+  };
+  return format.replace(DATE_PARTS, (part) => parts[part]);
+}
+
+/**
+ * Fills in {{date}}, {{time}}, and {{title}}, written as in Obsidian;
+ * {{date:DD.MM.YYYY}} chooses a format. Anything else in braces stays.
+ */
+export function fillTemplate(text: string, now: Date, title?: string) {
+  return text.replace(
+    /\{\{\s*(date|time|title)\s*(?::([^{}\n]+))?\}\}/gi,
+    (match, name: string, format: string | undefined) => {
+      const kind = name.toLowerCase();
+      if (kind === 'title') return title === undefined || format ? match : title;
+      return formatDate(now, format?.trim() || (kind === 'date' ? 'YYYY-MM-DD' : 'HH:mm'));
+    },
+  );
 }

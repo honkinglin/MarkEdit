@@ -3,6 +3,8 @@
 ## Unreleased — Workspace UI, local images, and exports
 
 - Fixed: letters typed while the page was busy could disappear after a short pause. Applies to the package's `MarkdownEditor` too.
+- Your own templates: documents in a `Templates` (or `模板`) folder appear in **New from template**, with `{{date}}`, `{{time}}`, and `{{title}}` filled in. **Save a copy as template** in the command menu makes one, and the new document can be named before it is created.
+- Fixed: Back or Forward pressed while the app was still opening a document could be ignored, and that history entry lost.
 - Rename a heading from the outline (F2 or the pencil) or with **Rename heading…** in the command menu, and the links to it follow: `[[Name#Heading]]` in every document, and `[[#Heading]]`, `#anchors`, and table of contents entries in the same one.
 - Links to headings: `[[Name#Heading]]` opens a document at that heading and `[[#Heading]]` points within the same one, with headings offered after `#`. They count as backlinks, appear on the document map, and follow renames of the document. The address keeps the heading, so reload and Back return to it. Labels in tables (`[[Name\|label]]`) work too.
 - Import a folder or .zip of notes (More menu, command menu, empty library, or drag and drop): Obsidian vaults, Notion exports, and MarkEdit exports keep their folders, images, front matter tags, and links between notes. What was found is shown before anything is added, and existing documents are not changed. Loaded only when used.

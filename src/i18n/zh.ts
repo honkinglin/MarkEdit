@@ -277,6 +277,13 @@ export const zh = {
   templates: '模板',
   templatePreview: (name: string) => `${name}预览`,
   useTemplate: '使用模板',
+  yourTemplates: '我的模板',
+  builtInTemplates: '内置模板',
+  ownTemplate: '我的模板',
+  templateHint:
+    '放进“模板”文件夹的文档会出现在这里，其中的 {{date}}、{{time}}、{{title}} 会自动填好。',
+  saveAsTemplateCommand: '另存一份为模板',
+  savedAsTemplate: '已存为模板，现在编辑的是这份副本。',
   startFromTemplate: '从模板开始',
   documentMapSummary: (documents: number, links: number) => `${documents} 篇文档，${links} 条链接`,
   onlyLinkedDocuments: '只显示有链接的文档',

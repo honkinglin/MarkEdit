@@ -300,6 +300,13 @@ export const en = {
   templates: 'Templates',
   templatePreview: (name: string) => `Preview of ${name}`,
   useTemplate: 'Use template',
+  yourTemplates: 'Your templates',
+  builtInTemplates: 'Built in',
+  ownTemplate: 'Your template',
+  templateHint:
+    'Documents in a “Templates” folder appear here. {{date}}, {{time}}, and {{title}} in them are filled in.',
+  saveAsTemplateCommand: 'Save a copy as template',
+  savedAsTemplate: 'Saved as a template. You are editing the copy.',
   startFromTemplate: 'Start from a template',
   documentMapSummary: (documents: number, links: number) =>
     `${documents} ${documents === 1 ? 'document' : 'documents'}, ${links} ${links === 1 ? 'link' : 'links'}`,
