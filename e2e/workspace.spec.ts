@@ -477,6 +477,51 @@ test('document links, Back/Forward, and the command menu document search', async
   await expect(name).toHaveValue('Planning.md');
 });
 
+test('Back and Forward pressed in quick succession end on the right document', async ({ page }) => {
+  await ready(page);
+  const name = page.getByRole('textbox', { name: 'Document name' });
+  await page.locator('input[type="file"][accept*=".md"]').setInputFiles([
+    { name: 'One.md', mimeType: 'text/markdown', buffer: Buffer.from('# One') },
+    { name: 'Two.md', mimeType: 'text/markdown', buffer: Buffer.from('# Two') },
+  ]);
+  await expect(name).toHaveValue('One.md');
+  const one = page.url();
+  await command(page, 'Two.md');
+  await expect(name).toHaveValue('Two.md');
+  await expect(page).not.toHaveURL(one);
+  const two = page.url();
+
+  // Forward the moment One shows, while the app is still finishing the switch.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const input = document.querySelector<HTMLInputElement>('[aria-label="Document name"]')!;
+        const watch = () => {
+          if (input.value !== 'One.md') return void setTimeout(watch);
+          history.forward();
+          resolve();
+        };
+        history.back();
+        watch();
+      }),
+  );
+  await expect(page).toHaveURL(two);
+  await expect(name).toHaveValue('Two.md');
+
+  // Both at once: the switch to One is overtaken before it finishes.
+  await page.evaluate(() => {
+    window.addEventListener('popstate', () => setTimeout(() => history.forward()), { once: true });
+    history.back();
+  });
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(two);
+  await expect(name).toHaveValue('Two.md');
+  // The history is intact: one step back is still One.
+  await page.goBack();
+  await expect(name).toHaveValue('One.md');
+  await expect(page).toHaveURL(one);
+});
+
 test('Markdown files open from the file input and by drag and drop', async ({ page }) => {
   await ready(page);
   const name = page.getByRole('textbox', { name: 'Document name' });

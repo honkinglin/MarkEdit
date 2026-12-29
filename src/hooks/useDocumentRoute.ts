@@ -37,12 +37,15 @@ export function useDocumentRoute({
   /** True while another view (a share link) owns the fragment. */
   paused: boolean;
   defaultTitle: string;
-  onNavigate: (id: string) => Promise<boolean>;
+  /** `wanted` turns false once the address has moved on to another document. */
+  onNavigate: (id: string, wanted: () => boolean) => Promise<boolean>;
   /** The address names a heading of the open document. */
   onHeading: (id: string, heading: string) => void;
   onMissing: () => void;
 }) {
   const initialized = useRef(false);
+  /** The document Back, Forward, or a link is opening. */
+  const target = useRef<string | null>(null);
   const latest = useRef({ active, documents, onNavigate, onHeading, onMissing, paused });
   latest.current = { active, documents, onNavigate, onHeading, onMissing, paused };
   const activeId = active?.id ?? null;
@@ -64,6 +67,8 @@ export function useDocumentRoute({
       if (heading) latest.current.onHeading(activeId, heading);
       return;
     }
+    // An overtaken switch just finished; the document in the address comes next.
+    if (routed && routed === target.current) return;
     // Another document in the address bar means the user moved on: keep Back working.
     if (!first && routed) history.pushState(null, '', base + documentHash(activeId));
     else history.replaceState(null, '', base + documentHash(activeId));
@@ -71,32 +76,37 @@ export function useDocumentRoute({
 
   useEffect(() => {
     // Back/Forward fires popstate and hashchange together: follow each target once.
-    let target: string | null = null;
     const follow = () => {
       const { active, documents, onNavigate, onHeading, onMissing, paused } = latest.current;
       if (paused) return;
       const id = routeDocumentId();
-      if (!id || id === target) return;
+      if (!id || id === target.current) return;
       const heading = routeHeading();
-      if (id === active?.id) {
+      // While another document is opening, going back to this one is a switch too.
+      if (id === active?.id && target.current === null) {
         if (heading) onHeading(id, heading);
         return;
       }
-      const repair = () =>
-        active &&
+      const repair = () => {
+        const open = latest.current.active;
+        if (!open) return;
         history.replaceState(
           null,
           '',
-          window.location.pathname + window.location.search + documentHash(active.id),
+          window.location.pathname + window.location.search + documentHash(open.id),
         );
+      };
       if (!documents.some((doc) => doc.id === id && doc.deletedAt === null)) {
         repair();
         onMissing();
         return;
       }
-      target = id;
-      void onNavigate(id).then((switched) => {
-        target = null;
+      target.current = id;
+      const wanted = () => target.current === id;
+      void onNavigate(id, wanted).then((switched) => {
+        // Overtaken: the later switch takes care of the address.
+        if (!wanted()) return;
+        target.current = null;
         // Repair only if the address bar still points at the target we failed to open.
         if (!switched && routeDocumentId() === id) repair();
         if (switched && heading) onHeading(id, heading);

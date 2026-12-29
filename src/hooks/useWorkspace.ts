@@ -292,6 +292,11 @@ export function useWorkspace(initialId: string | null = null) {
     setActive(current.current);
     setStatus(conflicted.current ? 'error' : 'pending');
   }
+  /** Waits (up to 10 seconds) for a running action, for requests that must not be dropped. */
+  async function idle(interval: number) {
+    for (let waited = 0; actionLock.current && waited < 10_000; waited += interval)
+      await new Promise((resolve) => setTimeout(resolve, interval));
+  }
   async function action(
     run: (repo: DocumentRepository) => Promise<void>,
     skipSave = false,
@@ -370,12 +375,16 @@ export function useWorkspace(initialId: string | null = null) {
     setError,
     retry: () =>
       repository.current ? void flush().catch(() => undefined) : setEpoch((value) => value + 1),
-    switchDocument: (id: string) =>
-      action(async (repo) => {
+    /** `wanted` is asked again after waiting for a running action, in case it was overtaken. */
+    switchDocument: async (id: string, wanted: () => boolean = () => true) => {
+      if (actionLock.current) await idle(20);
+      if (!wanted()) return false;
+      return action(async (repo) => {
         const doc = await repo.get(id);
         if (!doc || doc.deletedAt !== null) throw new Error(messages.thisDocumentIsInTheTrash);
         select(doc);
-      }),
+      });
+    },
     create: (input: DocumentInput = { name: messages.untitledMd, content: '' }) =>
       action(async (repo) => {
         select(await repo.create(input));
@@ -461,8 +470,7 @@ export function useWorkspace(initialId: string | null = null) {
     },
     /** Applies a sync pass's local changes; waits for a running action rather than dropping them. */
     applySync: async (changes: LocalChange[]) => {
-      for (let attempt = 0; actionLock.current && attempt < 40; attempt += 1)
-        await new Promise((resolve) => setTimeout(resolve, 250));
+      if (actionLock.current) await idle(250);
       const ok = await action(
         async (repo) => {
           await repo.applySync(changes);
